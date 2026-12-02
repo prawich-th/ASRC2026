@@ -41,6 +41,11 @@ function startsWith(href: string) {
     pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/** An author's abstract page, /abstracts/{id} (not submit or edit). */
+function isAbstractView(pathname: string) {
+  return /^\/abstracts\/(?!submit$)[^/]+$/.test(pathname);
+}
+
 function buildNavGroups(
   role: StaffRole | undefined,
   mail: { unread: number } | undefined,
@@ -60,7 +65,8 @@ function buildNavGroups(
           href: "/profile/abstracts",
           label: "My abstracts",
           icon: "bx-file",
-          isActive: exact("/profile/abstracts"),
+          isActive: (pathname) =>
+            pathname === "/profile/abstracts" || isAbstractView(pathname),
         },
         {
           href: "/abstracts/submit",
@@ -253,8 +259,9 @@ export default function DashboardShell({
       ? { unread: inboxes.reduce((sum, inbox) => sum + inbox.unread, 0) }
       : undefined;
   const groups = buildNavGroups(role, mail, openChangeRequests);
-  // The review page needs every column it can get: full width, rail only.
-  const wide = pathname === "/admin/abstracts";
+  // The review page and the abstract view put a document beside a sticky
+  // panel, so they take the full width with the rail only.
+  const wide = pathname === "/admin/abstracts" || isAbstractView(pathname);
   const railOnly = collapsed || wide;
   const activeItem = groups
     .flatMap((group) => group.items)

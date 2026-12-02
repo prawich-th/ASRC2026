@@ -228,6 +228,10 @@ export const abstractSummaryValidator = v.object({
   submittedAt: v.optional(v.number()),
   submitterFeedback: v.optional(v.string()),
   reviewedAt: v.optional(v.number()),
+  wordCount: v.number(),
+  revisionNote: v.optional(v.string()),
+  revisionRequestedAt: v.optional(v.number()),
+  withdrawnAt: v.optional(v.number()),
 });
 
 export const abstractFileFields = {

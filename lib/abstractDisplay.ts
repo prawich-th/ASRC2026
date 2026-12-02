@@ -66,10 +66,10 @@ export function getAbstractStatusMessage(status: StoredAbstractStatus): string {
 
 export function getCategoryLabel(category?: string): string {
   if (category === "oral") {
-    return "Oral Presentation";
+    return "Oral presentation";
   }
   if (category === "poster") {
-    return "Poster Presentation";
+    return "Poster presentation";
   }
   return category || "To be assigned";
 }

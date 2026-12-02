@@ -51,12 +51,15 @@ export default function AbstractPreview({
   affiliations,
   showWordCount = false,
   submitter,
+  fill = false,
 }: {
   abstract: PreviewAbstract;
   affiliations: ReadonlyArray<Doc<"affiliations">>;
   showWordCount?: boolean;
   /** The uploader, who is always the corresponding author (✉). */
   submitter?: SubmitterIdentity;
+  /** Fill the column instead of the centred 820px sheet. */
+  fill?: boolean;
 }) {
   const hasStructuredAuthors = (abstract.authorList?.length ?? 0) > 0;
   const credits = buildAuthorCredits(
@@ -78,7 +81,7 @@ export default function AbstractPreview({
     : roleList;
 
   return (
-    <article className={styles.preview}>
+    <article className={`${styles.preview} ${fill ? styles.previewFill : ""}`}>
       {researchCategory ? (
         <p className={styles.previewResearchCategory}>{researchCategory}</p>
       ) : null}

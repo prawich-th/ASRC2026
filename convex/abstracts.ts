@@ -15,6 +15,7 @@ import {
   SUBMISSION_DEADLINE_LABEL,
 } from "../lib/abstractWorkflow";
 import { presentingNames } from "../lib/authorRoles";
+import { countWords } from "../lib/richText";
 import { internal } from "./_generated/api";
 import { Doc, Id } from "./_generated/dataModel";
 import {
@@ -178,6 +179,10 @@ export const listMine = query({
       submittedAt: item.submittedAt,
       submitterFeedback: item.submitterFeedback,
       reviewedAt: item.reviewedAt,
+      wordCount: countWords(item.body),
+      revisionNote: item.revisionNote,
+      revisionRequestedAt: item.revisionRequestedAt,
+      withdrawnAt: item.withdrawnAt,
     }));
   },
 });
