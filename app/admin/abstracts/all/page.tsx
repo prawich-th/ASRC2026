@@ -1,5 +1,6 @@
 "use client";
 
+import StatusBadge from "@/components/abstract-workflow/status-badge";
 import styles from "@/components/admin/admin.module.scss";
 import FilterChips, { ActiveFilter } from "@/components/admin/filter-chips";
 import Pager, { PageSize, usePages } from "@/components/admin/pager";
@@ -11,6 +12,7 @@ import {
 import LoadingScreen from "@/components/layout/loading-screen";
 import { api } from "@/convex/_generated/api";
 import { getCategoryLabel } from "@/lib/abstractDisplay";
+import { formatIctDate, isUnderReview } from "@/lib/abstractWorkflow";
 import { formatResearchCategory, RESEARCH_CATEGORY_LABELS } from "@/lib/abstractForm";
 import { ABSTRACT_RESEARCH_CATEGORIES } from "@/lib/formOptions";
 import { usePaginatedQuery } from "convex/react";
@@ -29,20 +31,26 @@ const FILTER_KEYS = [
 ] as const;
 
 const STATUS_FILTERS = [
+  "pending",
   "submitted",
+  "resubmitted",
   "revision_requested",
-  "selected",
+  "accepted",
   "rejected",
+  "withdrawn",
 ] as const;
 const CATEGORY_FILTERS = ["oral", "poster", "none"] as const;
 const REVIEWED_FILTERS = ["reviewed", "unreviewed"] as const;
 const SORT_OPTIONS = ["newest", "oldest"] as const;
 
 const STATUS_LABELS = {
+  pending: "Awaiting decision",
   submitted: "Submitted",
+  resubmitted: "Resubmitted",
   revision_requested: "Revision requested",
-  selected: "Selected",
-  rejected: "Rejected",
+  accepted: "Accepted",
+  rejected: "Not accepted",
+  withdrawn: "Withdrawn",
 } as const;
 const CATEGORY_LABELS = {
   oral: "Oral presentation",
@@ -75,20 +83,6 @@ function formatDay(value: string) {
         month: "short",
         year: "numeric",
       });
-}
-
-function getStatusClass(status: string) {
-  if (status === "selected") {
-    return styles.green;
-  }
-  if (status === "rejected") {
-    return styles.red;
-  }
-  return styles.orange;
-}
-
-function formatStatus(status: string) {
-  return status.replaceAll("_", " ");
 }
 
 export default function AllAbstractsPage() {
@@ -345,7 +339,8 @@ function AbstractDirectory() {
                 <tr>
                   <th>ID</th>
                   <th>Abstract</th>
-                  <th>Submitter</th>
+                  <th>Corresponding author</th>
+                  <th>Presenting author(s)</th>
                   <th>Category</th>
                   <th>Status</th>
                   <th>Submitted</th>
@@ -391,21 +386,27 @@ function AbstractDirectory() {
                         </span>
                       ) : null}
                     </td>
+                    <td>
+                      {item.abstract.presentingNames.length > 0 ? (
+                        item.abstract.presentingNames.join(", ")
+                      ) : (
+                        <span className={styles.notSpecified}>None</span>
+                      )}
+                    </td>
                     <td>{getCategoryLabel(item.abstract.category)}</td>
                     <td>
-                      <span
-                        className={`${styles.badge} ${getStatusClass(
-                          item.abstract.status,
-                        )}`}
-                      >
-                        {formatStatus(item.abstract.status)}
-                      </span>
+                      <div className={styles.statusStack}>
+                        <StatusBadge status={item.abstract.status} />
+                        {item.abstract.currentVersion ? (
+                          <span className={styles.cellMeta}>
+                            Version {item.abstract.currentVersion}
+                          </span>
+                        ) : null}
+                      </div>
                     </td>
                     <td>
                       {item.abstract.submittedAt
-                        ? new Date(
-                            item.abstract.submittedAt,
-                          ).toLocaleDateString("en-GB")
+                        ? formatIctDate(item.abstract.submittedAt)
                         : "—"}
                     </td>
                     <td>
@@ -413,7 +414,7 @@ function AbstractDirectory() {
                         <Link href={`/admin/abstracts/${item.abstract._id}`}>
                           View
                         </Link>
-                        {item.abstract.status === "submitted" ? (
+                        {isUnderReview(item.abstract.status) ? (
                           <Link
                             href={`/admin/abstracts?selected=${encodeURIComponent(
                               item.abstract._id,

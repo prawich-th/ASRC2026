@@ -39,7 +39,8 @@ function ReviewQueue() {
   const query = usePaginatedQuery(
     api.abstracts.listForReview,
     {
-      status: "submitted",
+      // Submitted and resubmitted abstracts are both awaiting a decision.
+      status: "pending",
       search: committedSearch || undefined,
       category: category || undefined,
     },
@@ -116,7 +117,12 @@ function ReviewQueue() {
                   onClick={() => setSelectedId(item.abstract._id)}
                 >
                   <strong>{item.abstract.title}</strong>
-                  <span>{item.abstract.code}</span>
+                  <span>
+                    {item.abstract.code}
+                    {item.abstract.currentVersion
+                      ? ` · v${item.abstract.currentVersion}`
+                      : ""}
+                  </span>
                   <span>{item.owner.name || item.owner.email || "Unknown"}</span>
                   <small>{getCategoryLabel(item.abstract.category)}</small>
                 </button>

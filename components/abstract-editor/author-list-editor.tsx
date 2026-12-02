@@ -4,6 +4,11 @@ import AffiliationPicker from "@/components/affiliations/affiliation-picker";
 import Button from "@/components/form/button";
 import { Doc, Id } from "@/convex/_generated/dataModel";
 import { MAX_ABSTRACT_AUTHORS } from "@/lib/abstractForm";
+import {
+  AUTHOR_ROLE_MARKS,
+  findSubmitterIndex,
+  SubmitterIdentity,
+} from "@/lib/authorRoles";
 import styles from "./abstract-editor.module.scss";
 
 export type AuthorRow = {
@@ -12,6 +17,8 @@ export type AuthorRow = {
   affiliationId?: Id<"affiliations">;
   presenting: boolean;
   facultyAdvisor?: boolean;
+  /** Set by the system on the submitter's own row; never a UI choice. */
+  isSubmitter?: boolean;
 };
 
 export function newAuthorRow(
@@ -30,6 +37,8 @@ export default function AuthorListEditor({
   onChange,
   known,
   self,
+  submitter,
+  submitterLabel = "Corresponding author (you)",
   showErrors,
 }: {
   rows: ReadonlyArray<AuthorRow>;
@@ -37,6 +46,9 @@ export default function AuthorListEditor({
   known: ReadonlyArray<Doc<"affiliations">>;
   /** The signed-in user, offered as a one-click author. */
   self?: { name: string; affiliationId?: Id<"affiliations"> };
+  /** The uploader, whose row is the corresponding author. */
+  submitter?: SubmitterIdentity;
+  submitterLabel?: string;
   showErrors: boolean;
 }) {
   function update(key: string, fields: Partial<AuthorRow>) {
@@ -66,6 +78,10 @@ export default function AuthorListEditor({
     ]);
   }
 
+  const submitterIndex = findSubmitterIndex(rows, submitter);
+  const noPresenter =
+    rows.length > 0 &&
+    !rows.some((row) => row.presenting && !row.facultyAdvisor);
   const selfListed =
     self !== undefined &&
     rows.some(
@@ -107,11 +123,48 @@ export default function AuthorListEditor({
                 </div>
               </div>
               <div className={styles.authorControls}>
+                {index === submitterIndex ? (
+                  <span className={styles.submitterTag}>
+                    <span aria-hidden="true">
+                      {AUTHOR_ROLE_MARKS.corresponding.glyph}
+                    </span>
+                    {submitterLabel}
+                  </span>
+                ) : null}
+                <label
+                  className={`${styles.presentingToggle} ${
+                    row.facultyAdvisor ? styles.presentingToggleDisabled : ""
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={row.presenting && !row.facultyAdvisor}
+                    disabled={row.facultyAdvisor}
+                    aria-describedby={
+                      row.facultyAdvisor ? `advisor-hint-${row.key}` : undefined
+                    }
+                    onChange={(event) =>
+                      update(row.key, { presenting: event.target.checked })
+                    }
+                  />
+                  Presenting author
+                </label>
+                {row.facultyAdvisor ? (
+                  <span id={`advisor-hint-${row.key}`} className={styles.toggleHint}>
+                    Faculty advisors can&apos;t present.
+                  </span>
+                ) : null}
                 <label className={styles.presentingToggle}>
                   <input
                     type="checkbox"
                     checked={row.facultyAdvisor ?? false}
-                    onChange={(event) => update(row.key, { facultyAdvisor: event.target.checked })}
+                    onChange={(event) =>
+                      update(row.key, {
+                        facultyAdvisor: event.target.checked,
+                        // Presenters must be eligible students.
+                        presenting: event.target.checked ? false : row.presenting,
+                      })
+                    }
                   />
                   Faculty advisor
                 </label>
@@ -146,6 +199,11 @@ export default function AuthorListEditor({
           ))}
         </ol>
       )}
+      {showErrors && noPresenter ? (
+        <p className={styles.errorText} role="alert">
+          Select at least one presenting author.
+        </p>
+      ) : null}
       <div className={styles.authorActions}>
         <Button type="button" className="action" disabled={full} onClick={() => add()}>
           Add author
@@ -154,7 +212,11 @@ export default function AuthorListEditor({
           <Button
             type="button"
             onClick={() =>
-              add({ name: self.name, affiliationId: self.affiliationId })
+              add({
+                name: self.name,
+                affiliationId: self.affiliationId,
+                isSubmitter: !rows.some((row) => row.isSubmitter),
+              })
             }
           >
             Add myself

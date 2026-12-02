@@ -1,6 +1,12 @@
 "use client";
 
 import AbstractPreview from "@/components/abstract-editor/abstract-preview";
+import { AuthorRoleSummary } from "@/components/abstract-editor/author-role-marks";
+import ChangeRequestHistory from "@/components/abstract-workflow/change-request-history";
+import StatusBadge from "@/components/abstract-workflow/status-badge";
+import TextDialog from "@/components/abstract-workflow/text-dialog";
+import { Toast, useToast } from "@/components/abstract-workflow/toast";
+import workflow from "@/components/abstract-workflow/workflow.module.scss";
 import Button from "@/components/form/button";
 import Footer from "@/components/layout/footer";
 import LoadingScreen from "@/components/layout/loading-screen";
@@ -12,22 +18,23 @@ import {
   getAbstractStatusTone,
   getCategoryLabel,
 } from "@/lib/abstractDisplay";
-import { useConvexAuth, useQuery } from "convex/react";
+import {
+  canAuthorWithdraw,
+  canRequestCorrection,
+  canRequestWithdrawal,
+  formatIct,
+  formatIctDate,
+  MAX_CHANGE_REQUEST_MESSAGE_LENGTH,
+  MAX_OPEN_CORRECTIONS,
+  normalizeStatus,
+} from "@/lib/abstractWorkflow";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import styles from "../abstracts.module.scss";
 
-function formatDate(value?: number) {
-  if (!value) {
-    return "-";
-  }
-  return new Date(value).toLocaleDateString("en-GB", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-}
+type Dialog = "withdraw" | "correction" | "withdrawal-request" | null;
 
 export default function AbstractViewPage() {
   const params = useParams<{ id: string }>();
@@ -37,6 +44,14 @@ export default function AbstractViewPage() {
 
   const me = useQuery(api.users.me);
   const detail = useQuery(api.abstracts.getMineById, { abstractId });
+  const requests = useQuery(api.abstractWorkflow.listMyChangeRequests, {
+    abstractId,
+  });
+  const withdraw = useMutation(api.abstractWorkflow.withdraw);
+  const requestCorrection = useMutation(api.abstractWorkflow.requestCorrection);
+  const requestWithdrawal = useMutation(api.abstractWorkflow.requestWithdrawal);
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const { toast, show, dismiss } = useToast();
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -62,7 +77,7 @@ export default function AbstractViewPage() {
               <div className={styles.actions}>
                 <Link href="/profile/abstracts">
                   <Button className="primary" type="button">
-                    Back to My Abstracts
+                    Back to my abstracts
                   </Button>
                 </Link>
               </div>
@@ -74,9 +89,21 @@ export default function AbstractViewPage() {
     );
   }
 
-  const statusTone = getAbstractStatusTone(detail.abstract.status);
-  const statusLabel = getAbstractStatusLabel(detail.abstract.status);
-  const statusMessage = getAbstractStatusMessage(detail.abstract.status);
+  const abstract = detail.abstract;
+  const status = normalizeStatus(abstract.status);
+  const statusTone = getAbstractStatusTone(status);
+  const openCorrections = (requests ?? []).filter(
+    (request) => request.type === "correction" && request.status === "open",
+  ).length;
+  const withdrawalPending = (requests ?? []).some(
+    (request) => request.type === "withdrawal" && request.status === "open",
+  );
+  const showCorrection = canRequestCorrection(status);
+  const showWithdraw = canAuthorWithdraw(status);
+  const showWithdrawalRequest = canRequestWithdrawal(status);
+  const editable = status === "draft" || status === "revision_requested";
+  const hasActions =
+    editable || showCorrection || showWithdraw || showWithdrawalRequest;
 
   return (
     <div className={styles.page}>
@@ -86,83 +113,176 @@ export default function AbstractViewPage() {
             <i className="bx bx-arrow-left" aria-hidden="true" />
             My abstracts
           </Link>
-          <h1>{detail.abstract.title}</h1>
+          <h1>{abstract.title || "Untitled abstract"}</h1>
+          <p>
+            <StatusBadge status={abstract.status} />
+          </p>
         </div>
       </section>
       <main className={styles.main}>
         <div className={styles.inner}>
+          {status === "revision_requested" ? (
+            <section className={workflow.notice} aria-labelledby="revision-heading">
+              <i className="bx bx-edit" aria-hidden="true" />
+              <div>
+                <h2 id="revision-heading">The committee has asked for a revision</h2>
+                <p>
+                  {abstract.revisionNote ??
+                    abstract.submitterFeedback ??
+                    "Please review your abstract and resubmit it."}
+                </p>
+                {abstract.revisionRequestedAt ? (
+                  <p className={styles.helperText}>
+                    Requested {formatIct(abstract.revisionRequestedAt)}. Your
+                    abstract is unlocked until you resubmit it, even after the
+                    submission deadline.
+                  </p>
+                ) : null}
+              </div>
+            </section>
+          ) : null}
+
           <section className={styles.metadataGrid}>
             <div className={styles.card}>
               <ul className={styles.metaRows}>
                 <li>
                   <strong>Submission ID</strong>
-                  <span>{detail.abstract.code}</span>
+                  <span>{abstract.code}</span>
                 </li>
                 <li>
-                  <strong>Submission date</strong>
-                  <span>{formatDate(detail.abstract.submittedAt)}</span>
+                  <strong>Submitted</strong>
+                  <span>{formatIct(abstract.submittedAt)}</span>
                 </li>
-                <li>
-                  <strong>Category</strong>
-                  <span>{getCategoryLabel(detail.abstract.category)}</span>
-                </li>
+                {abstract.currentVersion ? (
+                  <li>
+                    <strong>Version</strong>
+                    <span>{abstract.currentVersion}</span>
+                  </li>
+                ) : null}
+                {status === "accepted" ? (
+                  <li>
+                    <strong>Presentation format</strong>
+                    <span>{getCategoryLabel(abstract.category)}</span>
+                  </li>
+                ) : null}
+                {status === "withdrawn" ? (
+                  <li>
+                    <strong>Withdrawn</strong>
+                    <span>{formatIct(abstract.withdrawnAt)}</span>
+                  </li>
+                ) : null}
               </ul>
             </div>
 
             <div className={styles.statusCard}>
               <div className={`${styles.statusHead} ${styles[statusTone]}`}>
-                <span>{statusLabel}</span>
-                <i className="bx bx-search" aria-hidden="true" />
+                <span>{getAbstractStatusLabel(status)}</span>
+                <i
+                  className={`bx ${editable ? "bx-lock-open" : "bx-lock"}`}
+                  aria-hidden="true"
+                />
               </div>
               <div className={styles.statusBody}>
-                <p>{statusMessage}</p>
+                <p>{getAbstractStatusMessage(status)}</p>
+                {withdrawalPending ? (
+                  <p>
+                    Your withdrawal request is with the committee. The abstract
+                    stays accepted until they approve it.
+                  </p>
+                ) : null}
                 <p className={styles.updated}>
-                  Last updated {formatDate(detail.abstract.updatedAt)}
+                  Last updated {formatIctDate(abstract.updatedAt)}
                 </p>
               </div>
             </div>
           </section>
 
-          {detail.abstract.submitterFeedback ? (
+          {abstract.submitterFeedback && status !== "revision_requested" ? (
             <section className={styles.card}>
               <h2>Committee feedback</h2>
-              <p>{detail.abstract.submitterFeedback}</p>
-              {detail.abstract.status === "revision_requested" ? (
-                <div className={styles.actions}>
-                  <Link href={`/abstracts/${detail.abstract._id}/edit`}>
-                    <Button className="action" type="button">
-                      Edit and Resubmit
-                    </Button>
-                  </Link>
-                </div>
-              ) : null}
-              {detail.abstract.reviewedAt ? (
+              <p>{abstract.submitterFeedback}</p>
+              {abstract.reviewedAt ? (
                 <p className={styles.helperText}>
-                  Reviewed {formatDate(detail.abstract.reviewedAt)}
+                  Reviewed {formatIctDate(abstract.reviewedAt)}
                 </p>
               ) : null}
             </section>
           ) : null}
 
           <section className={styles.card}>
-            <div className={styles.headerRow}>
-              <h2>Your abstract</h2>
-              {detail.abstract.status === "draft" ||
-              detail.abstract.status === "revision_requested" ? (
-                <Link href={`/abstracts/${detail.abstract._id}/edit`}>
-                  <Button className="primary" type="button">
-                    {detail.abstract.status === "revision_requested"
-                      ? "Edit revision"
-                      : "Edit"}
-                  </Button>
-                </Link>
-              ) : null}
-            </div>
+            <h2>Your abstract</h2>
             <AbstractPreview
-              correspondingAuthor={[me?.firstName, me?.otherName, me?.lastName].filter(Boolean).join(" ") || me?.name || me?.email}
-              abstract={detail.abstract}
+              submitter={me ?? undefined}
+              abstract={abstract}
               affiliations={detail.affiliations}
             />
+            <AuthorRoleSummary
+              authors={abstract.authorList ?? []}
+              submitter={me ?? undefined}
+            />
+            {hasActions ? (
+              <div className={workflow.footer}>
+                {showWithdraw ? (
+                  <span className={workflow.start}>
+                    <Button
+                      type="button"
+                      className="dangerText"
+                      onClick={() => setDialog("withdraw")}
+                    >
+                      Withdraw abstract
+                    </Button>
+                  </span>
+                ) : null}
+                {showWithdrawalRequest ? (
+                  <span className={workflow.start}>
+                    <Button
+                      type="button"
+                      className="dangerText"
+                      disabled={withdrawalPending}
+                      onClick={() => setDialog("withdrawal-request")}
+                    >
+                      {withdrawalPending ? "Withdrawal requested" : "Request withdrawal"}
+                    </Button>
+                  </span>
+                ) : null}
+                {showCorrection ? (
+                  <Button
+                    type="button"
+                    className="secondary"
+                    disabled={openCorrections >= MAX_OPEN_CORRECTIONS}
+                    title={
+                      openCorrections >= MAX_OPEN_CORRECTIONS
+                        ? `You have ${MAX_OPEN_CORRECTIONS} open requests. Please wait for the committee to respond.`
+                        : undefined
+                    }
+                    onClick={() => setDialog("correction")}
+                  >
+                    Request a correction
+                  </Button>
+                ) : null}
+                {status === "draft" ? (
+                  <Link href={`/abstracts/${abstract._id}/edit`}>
+                    <Button className="primary" type="button">
+                      Edit draft
+                    </Button>
+                  </Link>
+                ) : null}
+                {status === "revision_requested" ? (
+                  <>
+                    <Link href={`/abstracts/${abstract._id}/edit`}>
+                      <Button className="secondary" type="button">
+                        Edit
+                      </Button>
+                    </Link>
+                    <Link href={`/abstracts/${abstract._id}/edit?step=review`}>
+                      <Button className="primary" type="button">
+                        Resubmit
+                      </Button>
+                    </Link>
+                  </>
+                ) : null}
+              </div>
+            ) : null}
           </section>
 
           {detail.files.length > 0 ? (
@@ -183,7 +303,7 @@ export default function AbstractViewPage() {
                           : "Paper"}
                       </span>
                       <span>
-                        Uploaded: {formatDate(file.uploadedAt)} (
+                        Uploaded: {formatIctDate(file.uploadedAt)} (
                         {Math.ceil(file.size / 1024)} KB)
                       </span>
                     </div>
@@ -203,9 +323,71 @@ export default function AbstractViewPage() {
               </ul>
             </section>
           ) : null}
+
+          {status !== "draft" ? (
+            <section className={styles.card} aria-labelledby="requests-heading">
+              <h2 id="requests-heading">Requests and committee responses</h2>
+              {requests === undefined ? (
+                <LoadingScreen variant="inline" what="your requests" />
+              ) : (
+                <ChangeRequestHistory requests={requests} />
+              )}
+            </section>
+          ) : null}
         </div>
       </main>
       <Footer />
+
+      {dialog === "withdraw" ? (
+        <TextDialog
+          title="Withdraw this abstract?"
+          description="It will be removed from review and can't be restored. You can submit a new abstract before the deadline."
+          label="Reason"
+          maxLength={MAX_CHANGE_REQUEST_MESSAGE_LENGTH}
+          confirmLabel="Withdraw abstract"
+          destructive
+          onClose={() => setDialog(null)}
+          onConfirm={async (reason) => {
+            await withdraw({ abstractId, reason: reason || undefined });
+            setDialog(null);
+            show("Your abstract has been withdrawn.");
+          }}
+        />
+      ) : null}
+      {dialog === "correction" ? (
+        <TextDialog
+          title="Request a correction"
+          description="Your abstract stays locked. The committee will apply the fix or ask you to revise and resubmit."
+          label="What needs to change"
+          placeholder="Describe what needs to change, e.g. a misspelt author name or wrong affiliation"
+          required
+          maxLength={MAX_CHANGE_REQUEST_MESSAGE_LENGTH}
+          confirmLabel="Send request"
+          onClose={() => setDialog(null)}
+          onConfirm={async (message) => {
+            await requestCorrection({ abstractId, message });
+            setDialog(null);
+            show("Correction request sent. We've emailed you a receipt.");
+          }}
+        />
+      ) : null}
+      {dialog === "withdrawal-request" ? (
+        <TextDialog
+          title="Request withdrawal?"
+          description="Your abstract has been accepted, so the committee must approve its withdrawal. It stays accepted until they do."
+          label="Reason"
+          maxLength={MAX_CHANGE_REQUEST_MESSAGE_LENGTH}
+          confirmLabel="Request withdrawal"
+          destructive
+          onClose={() => setDialog(null)}
+          onConfirm={async (message) => {
+            await requestWithdrawal({ abstractId, message: message || undefined });
+            setDialog(null);
+            show("Withdrawal request sent to the committee.");
+          }}
+        />
+      ) : null}
+      <Toast toast={toast} onDismiss={dismiss} />
     </div>
   );
 }

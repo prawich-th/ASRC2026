@@ -15,7 +15,7 @@ export default function AdminAbstractPage() {
       <p className={styles.backLink}>
         <Link href="/admin/abstracts/all">← All abstracts</Link>
       </p>
-      <AbstractReviewPanel abstractId={abstractId} />
+      <AbstractReviewPanel abstractId={abstractId} showWorkflow />
     </div>
   );
 }

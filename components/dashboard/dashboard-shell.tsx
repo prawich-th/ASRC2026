@@ -17,6 +17,8 @@ type NavItem = {
   icon: string;
   isActive: (pathname: string) => boolean;
   badge?: number;
+  /** What the badge counts, for screen readers. */
+  badgeLabel?: string;
 };
 
 type NavGroup = {
@@ -42,6 +44,7 @@ function startsWith(href: string) {
 function buildNavGroups(
   role: StaffRole | undefined,
   mail: { unread: number } | undefined,
+  openChangeRequests: number | undefined,
 ): NavGroup[] {
   const groups: NavGroup[] = [
     {
@@ -100,10 +103,20 @@ function buildNavGroups(
         isActive: exact("/admin/abstracts"),
       },
       {
+        href: "/admin/abstracts/requests",
+        label: "Change requests",
+        icon: "bx-message-square-edit",
+        isActive: startsWith("/admin/abstracts/requests"),
+        badge: openChangeRequests,
+        badgeLabel: "open",
+      },
+      {
         href: "/admin/abstracts/all",
         label: "All abstracts",
         icon: "bx-list-ul",
-        isActive: (pathname) => pathname.startsWith("/admin/abstracts/"),
+        isActive: (pathname) =>
+          pathname.startsWith("/admin/abstracts/") &&
+          !pathname.startsWith("/admin/abstracts/requests"),
       },
     );
   }
@@ -182,6 +195,12 @@ export default function DashboardShell({
   const { isAuthenticated, isLoading } = useConvexAuth();
   const user = useQuery(api.users.me);
   const inboxes = useQuery(api.mail.listMyInboxes, isAuthenticated ? {} : "skip");
+  const isCommittee =
+    user?.role === "academic_staff" || user?.role === "super_admin";
+  const openChangeRequests = useQuery(
+    api.abstractWorkflow.countOpenChangeRequests,
+    isAuthenticated && isCommittee ? {} : "skip",
+  );
   const [menuOpen, setMenuOpen] = useState(false);
   // The sidebar only renders after auth resolves on the client, so reading
   // storage during the first render cannot cause a hydration mismatch.
@@ -233,7 +252,7 @@ export default function DashboardShell({
     inboxes && inboxes.length > 0
       ? { unread: inboxes.reduce((sum, inbox) => sum + inbox.unread, 0) }
       : undefined;
-  const groups = buildNavGroups(role, mail);
+  const groups = buildNavGroups(role, mail, openChangeRequests);
   const activeItem = groups
     .flatMap((group) => group.items)
     .find((item) => item.isActive(pathname));
@@ -324,7 +343,7 @@ export default function DashboardShell({
                           {item.badge ? (
                             <b
                               className={styles.navBadge}
-                              aria-label={`${item.badge} unread`}
+                              aria-label={`${item.badge} ${item.badgeLabel ?? "unread"}`}
                             >
                               {item.badge >= 100 ? "99+" : item.badge}
                             </b>

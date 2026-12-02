@@ -471,6 +471,7 @@
 
   @media (max-width: 760px) {
     flex-direction: row;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     padding-top: 0;
@@ -731,6 +732,85 @@
   font-size: 14px;
   line-height: 1.6;
   text-align: center;
+}
+
+/* Author role marks (✉ † ‡) and their legend, from author-role-marks.tsx. */
+.roleMark {
+  font-family: var(--font-sans);
+  font-style: normal;
+  font-variant-emoji: text;
+}
+
+.roleLegend {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: center;
+
+  li {
+    display: inline;
+
+    & + li::before {
+      content: " · ";
+    }
+  }
+}
+
+.roleSummary {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
+
+  div {
+    display: grid;
+    grid-template-columns: 12rem 1fr;
+    gap: var(--space-3);
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--line);
+
+    @media (max-width: 600px) {
+      grid-template-columns: 1fr;
+      gap: var(--space-1);
+    }
+  }
+
+  dt {
+    color: var(--ink-muted);
+    font-size: 14px;
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.submitterTag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  background: var(--paper-sunk);
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.toggleHint {
+  color: var(--ink-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.presentingToggleDisabled {
+  color: var(--ink-muted);
+  cursor: not-allowed;
 }
 
 .previewFootnote {

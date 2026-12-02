@@ -4,9 +4,16 @@ import {
   AbstractResearchCategory,
   formatResearchCategory,
 } from "@/lib/abstractForm";
+import {
+  AuthorRole,
+  authorRoleList,
+  rolesPresent,
+  SubmitterIdentity,
+} from "@/lib/authorRoles";
 import { countWords, plainTextToRichText, RichTextOp } from "@/lib/richText";
 import { Fragment } from "react";
 import styles from "./abstract-editor.module.scss";
+import { AuthorRoleLegend, AuthorRoleMarks } from "./author-role-marks";
 import RichTextView from "./rich-text-view";
 
 export type PreviewAbstract = {
@@ -18,6 +25,7 @@ export type PreviewAbstract = {
     affiliationId?: Id<"affiliations">;
     presenting: boolean;
     facultyAdvisor?: boolean;
+    isSubmitter?: boolean;
   }>;
   advisor?: string;
   advisorAffiliationId?: Id<"affiliations">;
@@ -37,12 +45,13 @@ export default function AbstractPreview({
   abstract,
   affiliations,
   showWordCount = false,
-  correspondingAuthor,
+  submitter,
 }: {
   abstract: PreviewAbstract;
   affiliations: ReadonlyArray<Doc<"affiliations">>;
   showWordCount?: boolean;
-  correspondingAuthor?: string;
+  /** The uploader, who is always the corresponding author (✉). */
+  submitter?: SubmitterIdentity;
 }) {
   const hasStructuredAuthors = (abstract.authorList?.length ?? 0) > 0;
   const credits = buildAuthorCredits(
@@ -58,9 +67,10 @@ export default function AbstractPreview({
     abstract.researchCategory,
     abstract.researchCategoryOther,
   );
-  const hasPresenter =
-    hasStructuredAuthors &&
-    (abstract.authorList ?? []).some((author) => author.presenting);
+  const roleList = authorRoleList(abstract.authorList ?? [], submitter);
+  const legendRoles: AuthorRole[][] = credits.advisor
+    ? [...roleList, ["facultyAdvisor"]]
+    : roleList;
 
   return (
     <article className={styles.preview}>
@@ -74,22 +84,20 @@ export default function AbstractPreview({
       {hasStructuredAuthors ? (
         <p className={styles.previewAuthors}>
           {credits.authors.map((author, index) => {
-            const presenting = abstract.authorList?.[index]?.presenting;
+            const roles = roleList[index];
+            const presenting = roles.includes("presenting");
             return (
               <Fragment key={index}>
                 {index > 0 ? ", " : null}
                 <span className={presenting ? styles.presenting : undefined}>
                   {author.name || "Unnamed author"}
                 </span>
-                {author.number || presenting ? (
+                {author.number || roles.length > 0 ? (
                   <sup>
                     {author.number}
-                    {presenting ? "*" : null}
+                    <AuthorRoleMarks roles={roles} />
                   </sup>
                 ) : null}
-                {abstract.authorList?.[index]?.facultyAdvisor
-                  ? " (Faculty advisor)"
-                  : null}
               </Fragment>
             );
           })}
@@ -106,8 +114,11 @@ export default function AbstractPreview({
 
       {credits.advisor ? (
         <p className={styles.previewAdvisor}>
-          Faculty advisor: {credits.advisor.name}
-          {credits.advisor.number ? <sup>{credits.advisor.number}</sup> : null}
+          {credits.advisor.name}
+          <sup>
+            {credits.advisor.number}
+            <AuthorRoleMarks roles={["facultyAdvisor"]} />
+          </sup>
         </p>
       ) : null}
 
@@ -128,14 +139,7 @@ export default function AbstractPreview({
           No affiliations listed
         </p>
       )}
-      {hasPresenter ? (
-        <p className={styles.previewFootnote}>
-          <sup>*</sup> Presenting author
-        </p>
-      ) : null}
-      {correspondingAuthor ? (
-        <p className={styles.previewFootnote}>Corresponding author: {correspondingAuthor}</p>
-      ) : null}
+      <AuthorRoleLegend roles={rolesPresent(legendRoles)} />
 
       {ops.length > 0 ? (
         <RichTextView className={styles.previewBody} ops={ops} />

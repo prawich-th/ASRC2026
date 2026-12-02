@@ -228,8 +228,7 @@ export default function GuidelinesPage() {
           <strong>Presentation responsibility:</strong> Each accepted
           submission must have a designated presenting author who is
           responsible for delivering the presentation and answering questions.
-          How the presenting author is confirmed will be announced to accepted
-          participants.
+          Presenting authors are selected when the abstract is submitted.
         </li>
         <li>
           <strong>Submission compliance:</strong> Participants must submit all
@@ -297,12 +296,10 @@ export default function GuidelinesPage() {
           accurately reflects the research.
         </li>
         <li>
-          <strong>Author information:</strong> Full names of all authors in
-          publication order, each with their institutional affiliation. The
-          person who submits the abstract is the corresponding author (the
-          contact for correspondence about the submission). The presenting
-          author delivers the presentation and answers questions; the two
-          roles may be held by the same person.
+          <strong>Author information:</strong> The uploader is the
+          corresponding author. Select at least one presenting author when
+          submitting; presenting authors deliver the presentation and answer
+          questions. Faculty advisors can’t be presenting authors.
         </li>
         <li>
           <strong>Background/Introduction:</strong> An overview of the research
@@ -797,11 +794,12 @@ export default function GuidelinesPage() {
       </p>
       <h3>Can I make changes to my abstract after submission?</h3>
       <p>
-        You can edit a draft as often as you like until you submit it. Once
-        submitted, an abstract is locked unless the committee requests a
-        revision, in which case you can edit and resubmit it. Please review
-        all information carefully before submitting, and contact the
-        organizing committee promptly if a correction is necessary.
+        Drafts can be edited until submitted. After submission, the abstract
+        is locked. You can withdraw it from{" "}
+        <Link href="/profile/abstracts">My abstracts</Link>, or use{" "}
+        <strong>Request a correction</strong> for small fixes such as author
+        names or affiliations. If the committee asks for a revision, the
+        abstract will be unlocked for you to edit and resubmit.
       </p>
       <h3>How will I know whether my abstract has been accepted?</h3>
       <p>

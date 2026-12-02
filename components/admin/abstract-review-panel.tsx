@@ -2,41 +2,42 @@
 
 import { formatResearchCategory } from "@/lib/abstractForm";
 import AbstractPreview from "@/components/abstract-editor/abstract-preview";
+import StatusBadge from "@/components/abstract-workflow/status-badge";
+import TextDialog from "@/components/abstract-workflow/text-dialog";
 import Button from "@/components/form/button";
 import FilePreviewDrawer, { PreviewFile } from "./file-preview-drawer";
 import LoadingScreen from "@/components/layout/loading-screen";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
+import { getCategoryLabel } from "@/lib/abstractDisplay";
 import {
-  getAbstractStatusLabel,
-  getCategoryLabel,
-} from "@/lib/abstractDisplay";
+  formatIct,
+  isUnderReview,
+  MAX_REVISION_NOTE_LENGTH,
+} from "@/lib/abstractWorkflow";
+import { presentingNames, submitterDisplayName } from "@/lib/authorRoles";
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
+import AbstractWorkflowPanel from "./abstract-workflow-panel";
 import styles from "./admin.module.scss";
 
-type Decision = "selected" | "rejected" | "revision_requested";
+type Decision = "accepted" | "rejected";
 type AbstractCategory = "oral" | "poster";
-
-function getStatusClass(status: string) {
-  if (status === "selected") {
-    return styles.green;
-  }
-  if (status === "rejected") {
-    return styles.red;
-  }
-  return styles.orange;
-}
 
 export default function AbstractReviewPanel({
   abstractId,
   onDecided,
+  showWorkflow = false,
 }: {
   abstractId: Id<"abstracts">;
   onDecided?: (abstractId: Id<"abstracts">) => void;
+  /** The abstract's admin page adds requests, corrections, versions and the audit log. */
+  showWorkflow?: boolean;
 }) {
   const detail = useQuery(api.abstracts.getForReview, { abstractId });
   const saveReview = useMutation(api.abstracts.saveReview);
+  const requestRevision = useMutation(api.abstractWorkflow.requestRevision);
+  const [revisionOpen, setRevisionOpen] = useState(false);
   const [privateNotesDraft, setPrivateNotes] = useState<string | null>(null);
   const [feedbackDraft, setFeedback] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -57,13 +58,9 @@ export default function AbstractReviewPanel({
     const selectedCategory =
       selectedCategoryDraft ?? detail.abstract.category ?? "";
 
-    if (decision === "revision_requested" && !submitterFeedback.trim()) {
-      setMessage("Add feedback explaining the required revisions.");
-      return;
-    }
-    if (decision === "selected" && !selectedCategory) {
+    if (decision === "accepted" && !selectedCategory) {
       setMessage(
-        "Select an oral or poster presentation category before approval.",
+        "Select an oral or poster presentation format before accepting.",
       );
       return;
     }
@@ -77,7 +74,7 @@ export default function AbstractReviewPanel({
         submitterFeedback,
         decision,
         category:
-          decision === "selected" ? selectedCategory || undefined : undefined,
+          decision === "accepted" ? selectedCategory || undefined : undefined,
       });
       if (decision) {
         onDecided?.(abstractId);
@@ -110,30 +107,49 @@ export default function AbstractReviewPanel({
     feedbackDraft ?? detail.abstract.submitterFeedback ?? "";
   const selectedCategory =
     selectedCategoryDraft ?? detail.abstract.category ?? "";
-  const canDecide = detail.abstract.status === "submitted";
+  const canDecide = isUnderReview(detail.abstract.status);
+  const owner = detail.owner;
+  const presenters = presentingNames(detail.abstract.authorList ?? []);
 
   return (
     <div className={styles.reviewContent}>
       <section className={`${styles.card} ${styles.stack}`}>
         <div className={styles.header}>
           <div>
-            <span
-              className={`${styles.badge} ${getStatusClass(detail.abstract.status)}`}
-            >
-              {getAbstractStatusLabel(detail.abstract.status)}
-            </span>
+            <div className={styles.actions}>
+              <StatusBadge status={detail.abstract.status} />
+              <span className={styles.badge}>
+                {detail.abstract.currentVersion
+                  ? `Version ${detail.abstract.currentVersion}`
+                  : "Version 1 (pre-versioning)"}
+              </span>
+            </div>
             <h1>{detail.abstract.title}</h1>
             <p>{detail.abstract.code}</p>
           </div>
         </div>
         <dl className={styles.meta}>
           <div>
-            <dt>Submitter</dt>
-            <dd>{detail.owner.name || detail.owner.email || "Unknown"}</dd>
+            <dt>Corresponding author (submitter)</dt>
+            <dd>
+              {[submitterDisplayName(owner) || "Unknown", owner.email]
+                .filter(Boolean)
+                .join(", ")}
+            </dd>
           </div>
           <div>
-            <dt>Corresponding author</dt>
-            <dd>{detail.owner.name || detail.owner.email || "Unknown"}</dd>
+            <dt>Presenting author{presenters.length === 1 ? "" : "(s)"}</dt>
+            <dd>
+              {presenters.length > 0 ? (
+                presenters.join(", ")
+              ) : (
+                <span className={styles.notSpecified}>None selected</span>
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt>Submitted</dt>
+            <dd>{formatIct(detail.abstract.submittedAt)}</dd>
           </div>
           <div>
             <dt>Research category</dt>
@@ -152,7 +168,7 @@ export default function AbstractReviewPanel({
           </div>
         </dl>
         <AbstractPreview
-          correspondingAuthor={detail.owner.name || detail.owner.email}
+          submitter={owner}
           abstract={detail.abstract}
           affiliations={detail.affiliations}
           showWordCount
@@ -207,7 +223,7 @@ export default function AbstractReviewPanel({
         </label>
         {canDecide ? (
           <label>
-            Presentation category (required for selection)
+            Presentation format (required to accept)
             <select
               className={styles.select}
               value={selectedCategory}
@@ -242,12 +258,12 @@ export default function AbstractReviewPanel({
           {canDecide ? (
             <>
               <Button
-                className="action"
+                className="secondary"
                 disabled={saving}
                 type="button"
-                onClick={() => void save("revision_requested")}
+                onClick={() => setRevisionOpen(true)}
               >
-                Send back for edit
+                Request revision
               </Button>
               <Button
                 className="destructive"
@@ -261,18 +277,37 @@ export default function AbstractReviewPanel({
                 className="green"
                 disabled={saving}
                 type="button"
-                onClick={() => void save("selected")}
+                onClick={() => void save("accepted")}
               >
-                Select for presentation
+                Accept
               </Button>
             </>
           ) : null}
         </div>
       </section>
+      {showWorkflow ? <AbstractWorkflowPanel detail={detail} /> : null}
       <FilePreviewDrawer
         file={previewFile}
         onClose={() => setPreviewFile(null)}
       />
+      {revisionOpen ? (
+        <TextDialog
+          title="Request a revision?"
+          description="The abstract will be unlocked so the author can edit and resubmit it, even after the submission deadline. They'll get your note by email."
+          label="Note to the author"
+          required
+          admin
+          maxLength={MAX_REVISION_NOTE_LENGTH}
+          confirmLabel="Request revision"
+          onClose={() => setRevisionOpen(false)}
+          onConfirm={async (note) => {
+            await requestRevision({ abstractId, note });
+            setRevisionOpen(false);
+            onDecided?.(abstractId);
+            setMessage("Review decision saved. Revision requested.");
+          }}
+        />
+      ) : null}
     </div>
   );
 }

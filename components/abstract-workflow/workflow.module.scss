@@ -1,0 +1,299 @@
+// Abstract workflow UI: status badges, notices, dialogs, request history and
+// the toast. Values come from the ASRC design system tokens in globals.scss.
+
+// Badge (design system): success, pending, danger, neutral.
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  background: var(--paper-sunk);
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+
+  &.green {
+    background: var(--green-tint);
+    color: var(--green);
+  }
+
+  &.orange {
+    background: var(--orange-tint);
+    color: var(--orange-deep);
+  }
+
+  &.red {
+    background: var(--tu-red-tint);
+    color: var(--tu-red-deep);
+  }
+}
+
+// A pending-tone notice, e.g. the committee's revision note.
+.notice {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--orange);
+  border-radius: var(--radius-md);
+  background: var(--orange-tint);
+
+  > i {
+    flex: none;
+    color: var(--orange-deep);
+    font-size: 24px;
+  }
+
+  h2,
+  h3 {
+    margin: 0 0 var(--space-1);
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  p {
+    margin: 0;
+    white-space: pre-wrap;
+    line-height: 1.6;
+  }
+}
+
+// Card footer: actions right-aligned under a hairline (Panel), destructive
+// actions on the far left.
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+
+  .start {
+    margin-right: auto;
+  }
+
+  @media (max-width: 599px) {
+    > * {
+      flex: 1 1 auto;
+    }
+
+    button {
+      width: 100%;
+    }
+
+    .start {
+      margin-right: 0;
+    }
+  }
+}
+
+.dialogForm {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+
+  textarea {
+    min-height: 7rem;
+  }
+}
+
+.dialogActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+
+  @media (max-width: 599px) {
+    button {
+      flex: 1 1 auto;
+    }
+  }
+}
+
+.error {
+  margin: 0;
+  color: var(--tu-red-deep);
+  font-size: 14px;
+}
+
+.counter {
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.history {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.historyItem {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.historyHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+
+  strong {
+    font-size: 15px;
+  }
+
+  time {
+    margin-left: auto;
+    color: var(--ink-muted);
+    font-size: 13px;
+  }
+}
+
+.message {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.response {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--paper-sunk);
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+
+  span {
+    display: block;
+    margin-bottom: var(--space-1);
+    color: var(--ink-muted);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+}
+
+.muted {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+
+// Toast: floats, so it takes shadow-float.
+.toast {
+  position: fixed;
+  z-index: 50;
+  bottom: var(--space-6);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--space-4));
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-float);
+  font-size: 15px;
+  line-height: 1.5;
+  transform: translateX(-50%);
+  animation: rise 200ms ease-out;
+
+  > i {
+    flex: none;
+    font-size: 20px;
+  }
+
+  &.success > i {
+    color: var(--green);
+  }
+
+  &.error > i {
+    color: var(--tu-red-deep);
+  }
+
+  button {
+    flex: none;
+    border: 0;
+    background: none;
+    color: var(--ink-muted);
+    font-size: 20px;
+    cursor: pointer;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+
+// Version diff.
+.diff {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.diffField {
+  h4 {
+    margin: 0 0 var(--space-2);
+    color: var(--ink-muted);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+}
+
+.diffBody {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 15px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+
+  &.lines {
+    white-space: pre-wrap;
+  }
+
+  ins {
+    background: var(--green-tint);
+    color: var(--green);
+    text-decoration: none;
+  }
+
+  del {
+    background: var(--tu-red-tint);
+    color: var(--tu-red-deep);
+  }
+}
