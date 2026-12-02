@@ -105,7 +105,7 @@ function buildNavGroups(
       {
         href: "/admin/abstracts/requests",
         label: "Change requests",
-        icon: "bx-message-square-edit",
+        icon: "bx-message-edit",
         isActive: startsWith("/admin/abstracts/requests"),
         badge: openChangeRequests,
         badgeLabel: "open",

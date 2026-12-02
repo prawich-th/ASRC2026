@@ -26,7 +26,7 @@ function formatCount(count: number | undefined) {
   return count >= 1000 ? "999+" : String(count);
 }
 
-/** The review queue column: tabs, search, study-type filter and the list. */
+/** The review queue column: status, search and study-type filters, then the list. */
 export default function ReviewQueue({
   items,
   selectedId,
@@ -54,20 +54,18 @@ export default function ReviewQueue({
     <nav className={`${styles.panel} ${styles.queue}`} aria-label="Review queue">
       <div className={styles.queueHead}>
         <h2>Review queue</h2>
-        <div className={styles.segmented} role="tablist" aria-label="Queue">
+        <select
+          className={styles.control}
+          aria-label="Show"
+          value={tab}
+          onChange={(event) => onTabChange(event.target.value as ReviewTab)}
+        >
           {REVIEW_TABS.map((value) => (
-            <button
-              key={value}
-              type="button"
-              role="tab"
-              aria-selected={tab === value}
-              onClick={() => onTabChange(value)}
-            >
-              {REVIEW_TAB_LABELS[value]}
-              <span>{formatCount(counts?.[value])}</span>
-            </button>
+            <option key={value} value={value}>
+              {REVIEW_TAB_LABELS[value]} ({formatCount(counts?.[value])})
+            </option>
           ))}
-        </div>
+        </select>
         <input
           className={styles.control}
           type="search"

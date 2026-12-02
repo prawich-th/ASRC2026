@@ -38,7 +38,7 @@ export function Toast({
       role={toast.tone === "error" ? "alert" : "status"}
     >
       <i
-        className={`bx ${toast.tone === "error" ? "bx-error-circle" : "bx-check-circle"}`}
+        className={`bx ${toast.tone === "error" ? "bx-alert-circle" : "bx-check-circle"}`}
         aria-hidden="true"
       />
       <span>{toast.message}</span>

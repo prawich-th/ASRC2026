@@ -86,16 +86,7 @@ export default function ReviewHeader({
       </div>
 
       <dl className={styles.facts}>
-        <div>
-          <dt className={styles.label}>Type of study</dt>
-          <dd>
-            {formatResearchCategory(
-              abstract.researchCategory,
-              abstract.researchCategoryOther,
-            ) ?? "Not specified"}
-          </dd>
-        </div>
-        <div>
+        <div className={styles.factCorresponding}>
           <dt className={styles.label}>Corresponding author</dt>
           <dd>
             {canViewUsers ? (
@@ -110,7 +101,7 @@ export default function ReviewHeader({
             ) : null}
           </dd>
         </div>
-        <div className={styles.wideFact}>
+        <div className={styles.factPresenting}>
           <dt className={styles.label}>
             Presenting author{presenters.length === 1 ? "" : "s"}
           </dt>
@@ -132,11 +123,20 @@ export default function ReviewHeader({
                 })}
           </dd>
         </div>
-        <div>
+        <div className={styles.factType}>
+          <dt className={styles.label}>Type of study</dt>
+          <dd>
+            {formatResearchCategory(
+              abstract.researchCategory,
+              abstract.researchCategoryOther,
+            ) ?? "Not specified"}
+          </dd>
+        </div>
+        <div className={styles.factSubmitted}>
           <dt className={styles.label}>Submitted</dt>
           <dd>{formatIctDate(abstract.submittedAt)}</dd>
         </div>
-        <div>
+        <div className={styles.factFormat}>
           <dt className={styles.label}>Format</dt>
           <dd>{formatLabel(abstract)}</dd>
         </div>

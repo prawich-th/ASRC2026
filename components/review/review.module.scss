@@ -93,7 +93,8 @@ $sticky-height: calc(100vh - var(--header-height) - var(--space-8));
 
 .queueHead {
   display: grid;
-  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
   padding: var(--space-4);
   border-bottom: 1px solid var(--line);
 
@@ -292,11 +293,38 @@ select.control {
   }
 }
 
+// Who first (corresponding, presenting), then the submission facts. Three
+// columns when the panel is wide, two in between, one on phones.
+.header {
+  container-type: inline-size;
+}
+
 .facts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-areas:
+    "corresponding presenting presenting"
+    "type submitted format";
   gap: var(--space-3) var(--space-6);
   margin: 0;
+
+  @container (max-width: 560px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "corresponding presenting"
+      "type type"
+      "submitted format";
+  }
+
+  @container (max-width: 360px) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "corresponding"
+      "presenting"
+      "type"
+      "submitted"
+      "format";
+  }
 
   dt {
     margin-bottom: 2px;
@@ -319,12 +347,26 @@ select.control {
   }
 }
 
-.wideFact {
-  grid-column: span 2;
+.factCorresponding {
+  grid-area: corresponding;
+  min-width: 0;
+}
 
-  @media (max-width: 599px) {
-    grid-column: auto;
-  }
+.factPresenting {
+  grid-area: presenting;
+  min-width: 0;
+}
+
+.factType {
+  grid-area: type;
+}
+
+.factSubmitted {
+  grid-area: submitted;
+}
+
+.factFormat {
+  grid-area: format;
 }
 
 .muted {

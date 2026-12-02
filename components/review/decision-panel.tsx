@@ -229,7 +229,7 @@ export default function DecisionPanel({
           ) : (
             checks.failures.map((failure) => (
               <p key={failure} className={`${styles.check} ${styles.warn}`} title={checks.summary}>
-                <i className="bx bx-error" aria-hidden="true" />
+                <i className="bx bx-alert-triangle" aria-hidden="true" />
                 {failure}
               </p>
             ))
