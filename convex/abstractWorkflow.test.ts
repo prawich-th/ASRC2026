@@ -190,10 +190,9 @@ describe("abstract locking", () => {
     const abstractId = await submitted(ctx);
     await ctx.author.mutation(api.abstractWorkflow.withdraw, { abstractId });
     await expect(
-      ctx.committee.mutation(api.abstracts.saveReview, {
+      ctx.committee.mutation(api.reviews.decide, {
         abstractId,
         decision: "accepted",
-        category: "oral",
       }),
     ).rejects.toThrow("under review");
     await expect(
@@ -238,11 +237,8 @@ describe("withdrawal", () => {
   test("accepted abstracts only get a withdrawal request until approved", async () => {
     const ctx = await setup();
     const abstractId = await submitted(ctx);
-    await ctx.committee.mutation(api.abstracts.saveReview, {
-      abstractId,
-      decision: "accepted",
-      category: "poster",
-    });
+    await ctx.committee.mutation(api.reviews.saveDraft, { abstractId, format: "poster" });
+    await ctx.committee.mutation(api.reviews.decide, { abstractId, decision: "accepted" });
     await expect(
       ctx.author.mutation(api.abstractWorkflow.withdraw, { abstractId }),
     ).rejects.toThrow("Request withdrawal instead");
@@ -423,5 +419,52 @@ describe("migration", () => {
     await ctx.t.mutation(internal.abstractWorkflow.migrateAbstracts, { cursor: null });
     const abstract = await ctx.t.run((db) => db.db.get("abstracts", abstractId));
     expect(abstract).toMatchObject({ status: "accepted", currentVersion: 1 });
+  });
+});
+
+describe("review drafts and decisions", () => {
+  test("drafts autosave, decisions move abstracts between queue tabs", async () => {
+    const ctx = await setup();
+    const abstractId = await submitted(ctx);
+    const tab = async (name: "pending" | "sent_back" | "decided") =>
+      (await ctx.committee.query(api.reviews.queue, { tab: name })).map((i) => i._id);
+
+    expect(await tab("pending")).toEqual([abstractId]);
+    await expect(
+      ctx.committee.mutation(api.reviews.saveDraft, { abstractId, scores: { quality: 6 } }),
+    ).rejects.toThrow("1 to 5");
+    await expect(
+      ctx.committee.mutation(api.reviews.decide, { abstractId, decision: "sent_back" }),
+    ).rejects.toThrow("Write feedback");
+
+    await ctx.committee.mutation(api.reviews.saveDraft, {
+      abstractId,
+      scores: { quality: 4, originality: 3 },
+      feedback: "Clarify the sample size.",
+    });
+    await ctx.committee.mutation(api.reviews.decide, { abstractId, decision: "sent_back" });
+    expect(await tab("sent_back")).toEqual([abstractId]);
+    const mine = await ctx.author.query(api.abstracts.getMineById, { abstractId });
+    expect(mine?.abstract.revisionNote).toBe("Clarify the sample size.");
+
+    // Resubmission returns it to Pending with the earlier review kept.
+    await ctx.author.mutation(api.abstracts.submitDraft, { abstractId });
+    expect(await tab("pending")).toEqual([abstractId]);
+    const review = await ctx.committee.query(api.abstracts.getForReview, { abstractId });
+    expect(review?.abstract.reviewScores).toEqual({ quality: 4, originality: 3 });
+
+    await ctx.committee.mutation(api.reviews.decide, { abstractId, decision: "rejected" });
+    expect(await tab("decided")).toEqual([abstractId]);
+    expect(await ctx.committee.query(api.reviews.queueCounts, {})).toEqual({
+      pending: 0,
+      sent_back: 0,
+      decided: 1,
+    });
+    await expect(
+      ctx.committee.mutation(api.reviews.saveDraft, { abstractId, privateNotes: "x" }),
+    ).rejects.toThrow("read-only");
+    await expect(
+      ctx.author.query(api.reviews.queue, { tab: "pending" }),
+    ).rejects.toThrow("Unauthorized");
   });
 });

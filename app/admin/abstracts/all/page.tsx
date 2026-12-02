@@ -416,9 +416,7 @@ function AbstractDirectory() {
                         </Link>
                         {isUnderReview(item.abstract.status) ? (
                           <Link
-                            href={`/admin/abstracts?selected=${encodeURIComponent(
-                              item.abstract._id,
-                            )}`}
+                            href={`/admin/abstracts?tab=pending&id=${item.abstract.code}`}
                           >
                             Review
                           </Link>

@@ -84,6 +84,14 @@ export const changeRequestStatusValidator = v.union(
   ]),
 );
 
+export const reviewScoresValidator = v.object({
+  quality: v.optional(v.number()),
+  originality: v.optional(v.number()),
+  significance: v.optional(v.number()),
+  clarity: v.optional(v.number()),
+  validity: v.optional(v.number()),
+});
+
 export const abstractFileKindValidator = v.union(
   v.literal("paper"),
   v.literal("supplementary"),
@@ -153,6 +161,16 @@ export const abstractFields = {
   currentVersion: v.optional(v.number()),
   privateNotes: v.optional(v.string()),
   submitterFeedback: v.optional(v.string()),
+  /**
+   * The committee's draft review, autosaved and staff-only until a decision
+   * is sent: scores per criterion (1–5), feedback for the author and the
+   * chosen format. Deciding copies feedback to `submitterFeedback` (or
+   * `revisionNote`) and the format to `category`.
+   */
+  reviewScores: v.optional(reviewScoresValidator),
+  reviewFeedback: v.optional(v.string()),
+  reviewFormat: v.optional(abstractCategoryValidator),
+  reviewUpdatedAt: v.optional(v.number()),
   reviewedBy: v.optional(v.id("users")),
   reviewedAt: v.optional(v.number()),
   /**

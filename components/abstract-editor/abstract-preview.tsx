@@ -10,7 +10,12 @@ import {
   rolesPresent,
   SubmitterIdentity,
 } from "@/lib/authorRoles";
-import { countWords, plainTextToRichText, RichTextOp } from "@/lib/richText";
+import {
+  ABSTRACT_WORD_LIMIT,
+  countWords,
+  plainTextToRichText,
+  RichTextOp,
+} from "@/lib/richText";
 import { Fragment } from "react";
 import styles from "./abstract-editor.module.scss";
 import { AuthorRoleLegend, AuthorRoleMarks } from "./author-role-marks";
@@ -147,13 +152,25 @@ export default function AbstractPreview({
         <p className={styles.missing}>No abstract text yet.</p>
       )}
 
-      {abstract.keywords.length > 0 ? (
-        <p className={styles.previewKeywords}>
-          <strong>Keywords:</strong> {abstract.keywords.join(", ")}
-        </p>
-      ) : null}
-      {showWordCount ? (
-        <p className={styles.previewWordCount}>{wordCount} words</p>
+      {abstract.keywords.length > 0 || showWordCount ? (
+        <div className={styles.previewFooter}>
+          {abstract.keywords.length > 0 ? (
+            <p className={styles.previewKeywords}>
+              <strong>Keywords:</strong> {abstract.keywords.join(", ")}
+            </p>
+          ) : (
+            <span />
+          )}
+          {showWordCount ? (
+            <p
+              className={`${styles.previewWordCount} ${
+                wordCount > ABSTRACT_WORD_LIMIT ? styles.wordOver : ""
+              }`}
+            >
+              {wordCount} / {ABSTRACT_WORD_LIMIT} words
+            </p>
+          ) : null}
+        </div>
       ) : null}
     </article>
   );

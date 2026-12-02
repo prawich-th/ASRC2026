@@ -35,6 +35,7 @@ import type * as lib_webhookSignature from "../lib/webhookSignature.js";
 import type * as mail from "../mail.js";
 import type * as mailActions from "../mailActions.js";
 import type * as notifications from "../notifications.js";
+import type * as reviews from "../reviews.js";
 import type * as users from "../users.js";
 
 import type {
@@ -71,6 +72,7 @@ declare const fullApi: ApiFromModules<{
   mail: typeof mail;
   mailActions: typeof mailActions;
   notifications: typeof notifications;
+  reviews: typeof reviews;
   users: typeof users;
 }>;
 

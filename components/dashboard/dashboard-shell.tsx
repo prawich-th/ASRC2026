@@ -253,6 +253,9 @@ export default function DashboardShell({
       ? { unread: inboxes.reduce((sum, inbox) => sum + inbox.unread, 0) }
       : undefined;
   const groups = buildNavGroups(role, mail, openChangeRequests);
+  // The review page needs every column it can get: full width, rail only.
+  const wide = pathname === "/admin/abstracts";
+  const railOnly = collapsed || wide;
   const activeItem = groups
     .flatMap((group) => group.items)
     .find((item) => item.isActive(pathname));
@@ -264,8 +267,15 @@ export default function DashboardShell({
 
   return (
     <div className={styles.page}>
-      <div className={`${styles.layout} ${collapsed ? styles.collapsed : ""}`}>
+      <div
+        className={[
+          styles.layout,
+          railOnly ? styles.collapsed : "",
+          wide ? styles.wide : "",
+        ].join(" ")}
+      >
         <aside className={styles.sidebar}>
+          {wide ? null : (
           <button
             className={styles.collapseToggle}
             type="button"
@@ -280,9 +290,10 @@ export default function DashboardShell({
               aria-hidden="true"
             />
           </button>
+          )}
           <div
             className={styles.identity}
-            title={collapsed ? displayName : undefined}
+            title={railOnly ? displayName : undefined}
           >
             {user.image ? (
               // Convex storage URLs can be signed and should load directly.
@@ -336,7 +347,7 @@ export default function DashboardShell({
                           href={item.href}
                           className={styles.link}
                           aria-current={active ? "page" : undefined}
-                          title={collapsed ? item.label : undefined}
+                          title={railOnly ? item.label : undefined}
                         >
                           <i className={`bx ${item.icon}`} aria-hidden="true" />
                           <span>{item.label}</span>
@@ -361,7 +372,7 @@ export default function DashboardShell({
                   <Link
                     href="/"
                     className={styles.link}
-                    title={collapsed ? "Back to website" : undefined}
+                    title={railOnly ? "Back to website" : undefined}
                   >
                     <i className="bx bx-home" aria-hidden="true" />
                     <span>Back to website</span>

@@ -23,7 +23,9 @@ import styles from "./admin.module.scss";
 import CorrectionEditor from "./correction-editor";
 import VersionHistory from "./version-history";
 
-type ReviewDetail = NonNullable<FunctionReturnType<typeof api.abstracts.getForReview>>;
+type ReviewDetail = NonNullable<
+  FunctionReturnType<typeof api.abstracts.getForReview>
+>;
 
 type Dialog =
   | { kind: "revision"; requestId: Id<"abstractChangeRequests"> }

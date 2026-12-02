@@ -12,7 +12,6 @@ import {
 import {
   isAuthorEditable,
   isBeforeSubmissionDeadline,
-  isUnderReview,
   SUBMISSION_DEADLINE_LABEL,
 } from "../lib/abstractWorkflow";
 import { presentingNames } from "../lib/authorRoles";
@@ -26,14 +25,12 @@ import {
   QueryCtx,
 } from "./_generated/server";
 import {
-  abstractCategoryValidator,
   abstractDetailValidator,
   abstractListFiltersValidator,
   abstractSummaryValidator,
   abstractValidator,
   adminAbstractDetailValidator,
   adminAbstractSummaryValidator,
-  adminAbstractValidator,
 } from "./lib/abstract";
 import {
   draftValidator,
@@ -49,10 +46,7 @@ import {
 } from "./lib/abstractWorkflow";
 import { requireAffiliation } from "./lib/affiliation";
 import { getCurrentUser, requireRole } from "./lib/auth";
-import {
-  abstractDecisionEmail,
-  abstractSubmissionEmail,
-} from "./lib/emailTemplates";
+import { abstractSubmissionEmail } from "./lib/emailTemplates";
 
 const ABSTRACT_CODE_PATTERN = /^\d{6}$/;
 const ABSTRACT_CODE_ATTEMPTS = 20;
@@ -606,80 +600,6 @@ export const getForReview = query({
       affiliations: resolved.affiliations,
       files,
     };
-  },
-});
-
-/**
- * Saves review notes and, optionally, the decision. Accepting or rejecting is
- * only possible while the abstract is under review (submitted or
- * resubmitted). Revisions are requested through abstractWorkflow.requestRevision.
- */
-export const saveReview = mutation({
-  args: {
-    abstractId: v.id("abstracts"),
-    privateNotes: v.optional(v.string()),
-    submitterFeedback: v.optional(v.string()),
-    decision: v.optional(v.union(v.literal("accepted"), v.literal("rejected"))),
-    category: v.optional(abstractCategoryValidator),
-  },
-  returns: adminAbstractValidator,
-  handler: async (ctx, args) => {
-    const reviewer = await requireRole(ctx, ["academic_staff"]);
-    const abstract = await ctx.db.get("abstracts", args.abstractId);
-    if (!abstract) {
-      throw new Error("Abstract not found");
-    }
-    if (abstract.status === "draft") {
-      throw new Error("Draft abstracts cannot be reviewed");
-    }
-    if (args.decision !== undefined && !isUnderReview(abstract.status)) {
-      throw new Error("Only abstracts under review can receive a decision");
-    }
-
-    const privateNotes = args.privateNotes?.trim() || undefined;
-    const submitterFeedback = args.submitterFeedback?.trim() || undefined;
-    if (args.decision === "accepted" && args.category === undefined) {
-      throw new Error("Select an oral or poster presentation category");
-    }
-    const now = Date.now();
-    const code = await ensureAbstractCode(ctx, abstract);
-    const review = {
-      privateNotes,
-      submitterFeedback,
-      category: args.decision === "accepted" ? args.category : abstract.category,
-      reviewedBy: reviewer._id,
-      reviewedAt: now,
-    };
-    if (args.decision !== undefined) {
-      await changeStatus(
-        ctx,
-        abstract,
-        args.decision,
-        { kind: "committee", userId: reviewer._id },
-        review,
-      );
-    } else {
-      await ctx.db.patch("abstracts", abstract._id, { ...review, updatedAt: now });
-    }
-    const updated = await ctx.db.get("abstracts", abstract._id);
-    if (!updated) {
-      throw new Error("Could not save abstract review");
-    }
-    if (args.decision !== undefined) {
-      const { base, owner } = await abstractEmailBase(ctx, abstract._id);
-      await emailCorrespondingAuthor(
-        ctx,
-        owner,
-        abstractDecisionEmail({
-          ...base,
-          decision: args.decision,
-          submissionId: code,
-          feedback: updated.submitterFeedback,
-          category: updated.category,
-        }),
-      );
-    }
-    return updated;
   },
 });
 
