@@ -3,6 +3,9 @@ import {
   verificationEmail,
   abstractDecisionEmail,
   abstractSubmissionEmail,
+  abstractWithdrawnEmail,
+  changeRequestOutcomeEmail,
+  revisionRequestedEmail,
   announcementEmail,
   keyDateEmail,
 } from "./lib/emailTemplates";
@@ -71,9 +74,8 @@ describe("conference email templates", () => {
   });
 
   test.each([
-    ["selected", "has been selected"],
+    ["accepted", "has been accepted"],
     ["rejected", "decision has been made"],
-    ["revision_requested", "Revisions are requested"],
   ] as const)("renders the %s decision", (decision, expected) => {
     const email = abstractDecisionEmail({
       decision,
@@ -99,9 +101,9 @@ describe("conference email templates", () => {
     expect(email.text).toContain("12345678");
   });
 
-  test("states the presentation type on selected abstracts", () => {
+  test("states the presentation type on accepted abstracts", () => {
     const email = abstractDecisionEmail({
-      decision: "selected",
+      decision: "accepted",
       title: "A Study",
       submissionId: "482917",
       category: "poster",
@@ -111,5 +113,40 @@ describe("conference email templates", () => {
     expect(email.html).toContain("Poster presentation");
     expect(email.html).toContain("for poster presentation at ASRC 2027");
     expect(email.text).toContain("Presentation: Poster presentation");
+  });
+
+  test("abstract workflow emails carry the author role glyphs and legend", () => {
+    const authors = {
+      line: "Prawich T.✉†, Dr Advisor‡",
+      legend: ["✉ Corresponding author", "† Presenting author", "‡ Faculty advisor"],
+    };
+    const base = {
+      title: "A Study",
+      submissionId: "482917",
+      url: "https://example.com/abstracts/abstract-1",
+      authors,
+    };
+    const withdrawn = abstractWithdrawnEmail({
+      ...base,
+      byCommittee: false,
+      withdrawnAt: Date.UTC(2026, 11, 2),
+      reason: "Duplicate",
+    });
+    expect(withdrawn.text).toContain("Authors: Prawich T.✉†, Dr Advisor‡");
+    expect(withdrawn.text).toContain("‡ Faculty advisor");
+    expect(withdrawn.html).toContain("Prawich T.✉\uFE0E†");
+    expect(withdrawn.html).toContain("Your reason");
+
+    const revision = revisionRequestedEmail({ ...base, note: "Fix <title>" });
+    expect(revision.html).toContain("Fix &lt;title&gt;");
+    expect(revision.text).toContain("Committee note:\nFix <title>");
+
+    const declined = changeRequestOutcomeEmail({
+      ...base,
+      outcome: "correction_declined",
+      response: "Not possible",
+    });
+    expect(declined.subject).toContain("declined");
+    expect(declined.text).toContain("Committee response:\nNot possible");
   });
 });

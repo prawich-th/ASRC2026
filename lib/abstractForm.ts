@@ -1,3 +1,4 @@
+import { getPresentingProblems } from "./authorRoles";
 import { ABSTRACT_RESEARCH_CATEGORIES } from "./formOptions";
 import { ABSTRACT_WORD_LIMIT, countWords } from "./richText";
 
@@ -77,6 +78,7 @@ export type AbstractDraftShape<AffiliationId = string> = {
     name: string;
     affiliationId?: AffiliationId;
     presenting: boolean;
+    facultyAdvisor?: boolean;
   }>;
   advisor: string;
   advisorAffiliationId?: AffiliationId;
@@ -118,6 +120,11 @@ export function getAbstractProblems<AffiliationId>(
       step: "authors",
       message: "Every author needs an affiliation.",
     });
+  }
+  if (draft.authorList.length > 0) {
+    for (const message of getPresentingProblems(draft.authorList)) {
+      problems.push({ step: "authors", message });
+    }
   }
 
   const words = countWords(draft.bodyText);

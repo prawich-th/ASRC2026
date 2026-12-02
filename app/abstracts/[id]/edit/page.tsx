@@ -10,7 +10,7 @@ import { getAbstractStatusLabel } from "@/lib/abstractDisplay";
 import { useConvexAuth, useQuery } from "convex/react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import styles from "../../abstracts.module.scss";
 
 export default function EditAbstractPage() {
@@ -23,6 +23,12 @@ export default function EditAbstractPage() {
     isAuthenticated ? { abstractId } : "skip",
   );
   const me = useQuery(api.users.me);
+  // "Resubmit" on the detail page opens the editor on its review step.
+  const [openOnReview] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("step") === "review",
+  );
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -70,19 +76,24 @@ export default function EditAbstractPage() {
             <section className={styles.card}>
               <h2>{getAbstractStatusLabel(detail.abstract.status)}</h2>
               <p className={styles.helperText}>
-                This abstract can no longer be edited. You can view it on the
-                detail page.
+                This abstract is locked. To fix a mistake, open it and use
+                Request a correction.
               </p>
               <div className={styles.actions}>
                 <Link href={`/abstracts/${detail.abstract._id}`}>
                   <Button className="primary" type="button">
-                    View Abstract
+                    View abstract
                   </Button>
                 </Link>
               </div>
             </section>
           ) : (
-            <AbstractEditor key={detail.abstract._id} detail={detail} me={me} />
+            <AbstractEditor
+              key={detail.abstract._id}
+              detail={detail}
+              me={me}
+              initialStep={openOnReview ? "review" : undefined}
+            />
           )}
         </div>
       </main>

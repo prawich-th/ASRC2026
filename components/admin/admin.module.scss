@@ -1056,3 +1056,46 @@
 .notSpecified {
   color: var(--ink-muted);
 }
+
+.subheading {
+  margin: 0 0 var(--space-3);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+// Version history: pick two versions and compare them.
+.versionPicker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+
+  @media (max-width: 600px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.versionList {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 14px;
+  }
+
+  strong {
+    font-variant-numeric: tabular-nums;
+  }
+
+  span {
+    color: var(--ink-muted);
+  }
+}

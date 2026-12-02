@@ -27,6 +27,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AbstractPreview from "./abstract-preview";
 import styles from "./abstract-editor.module.scss";
+import { AuthorRoleSummary } from "./author-role-marks";
 import AuthorListEditor, { AuthorRow, newAuthorRow } from "./author-list-editor";
 import KeywordInput from "./keyword-input";
 import RichTextEditor from "./rich-text-editor";
@@ -93,6 +94,7 @@ function initialForm(detail: OwnerDetail | undefined, me: CurrentUser): FormStat
         name: authorName(me),
         affiliationId: me.affiliationId,
         presenting: false,
+        isSubmitter: true,
       }),
     ],
     advisor: "",
@@ -107,12 +109,15 @@ function toPayload(form: FormState) {
     researchCategory: form.researchCategory,
     researchCategoryOther: form.researchCategory === "other" ? form.researchCategoryOther : undefined,
     keywords: form.keywords,
-    authorList: form.authors.map(({ name, affiliationId, facultyAdvisor }) => ({
-      name,
-      affiliationId,
-      presenting: false,
-      facultyAdvisor,
-    })),
+    authorList: form.authors.map(
+      ({ name, affiliationId, presenting, facultyAdvisor, isSubmitter }) => ({
+        name,
+        affiliationId,
+        presenting: presenting && !facultyAdvisor,
+        facultyAdvisor,
+        isSubmitter,
+      }),
+    ),
     advisor: form.advisor,
     advisorAffiliationId: form.advisorAffiliationId,
     bodyRich: form.bodyOps,
@@ -143,9 +148,11 @@ function errorMessage(caught: unknown, fallback: string) {
 export default function AbstractEditor({
   detail,
   me,
+  initialStep,
 }: {
   detail?: OwnerDetail;
   me: CurrentUser;
+  initialStep?: AbstractStepKey;
 }) {
   const router = useRouter();
   const createDraft = useMutation(api.abstracts.createDraft);
@@ -162,7 +169,9 @@ export default function AbstractEditor({
   const [saveError, setSaveError] = useState("");
   const [submitError, setSubmitError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(() =>
+    Math.max(0, ABSTRACT_STEPS.findIndex((item) => item.key === initialStep)),
+  );
   const [touched, setTouched] = useState<ReadonlySet<AbstractStepKey>>(
     () => new Set(detail ? ["details", "authors", "abstract"] : []),
   );
@@ -335,7 +344,10 @@ export default function AbstractEditor({
   }
 
   const stepProblems = problems.filter(
-    (problem) => problem.step === currentStepKey,
+    (problem) =>
+      problem.step === currentStepKey &&
+      // The author list shows this one inline, under the rows.
+      problem.message !== "Select at least one presenting author.",
   );
 
   return (
@@ -363,12 +375,15 @@ export default function AbstractEditor({
       </div>
       {saveError ? <p className={styles.errorBanner}>{saveError}</p> : null}
 
-      {isRevision && detail?.abstract.submitterFeedback ? (
+      {isRevision &&
+      (detail?.abstract.revisionNote || detail?.abstract.submitterFeedback) ? (
         <section className={styles.feedback}>
           <i className="bx bx-clipboard" aria-hidden="true" />
           <div>
-            <h3>Committee feedback</h3>
-            <p>{detail.abstract.submitterFeedback}</p>
+            <h3>Revision requested by the committee</h3>
+            <p>
+              {detail.abstract.revisionNote ?? detail.abstract.submitterFeedback}
+            </p>
           </div>
         </section>
       ) : null}
@@ -511,8 +526,10 @@ export default function AbstractEditor({
               <h2>Authors</h2>
               <p>
                 List every author in publication order and choose each
-                person&apos;s affiliation. You are the corresponding author as the uploader.
-                Optionally mark any author as a faculty advisor.
+                person&apos;s affiliation. As the uploader, you are the
+                corresponding author. Tick at least one presenting author:
+                presenters deliver the presentation and must be eligible
+                students, so faculty advisors can&apos;t present.
               </p>
             </header>
             {detail?.abstract.authors && (detail.abstract.authorList?.length ?? 0) === 0 ? (
@@ -526,6 +543,7 @@ export default function AbstractEditor({
               rows={form.authors}
               known={known}
               self={{ name: authorName(me), affiliationId: me.affiliationId }}
+              submitter={me}
               showErrors={showErrors("authors")}
               onChange={(authors) => {
                 if (authors.some((author) => !form.authors.some((existing) => existing.key === author.key))) {
@@ -610,7 +628,7 @@ export default function AbstractEditor({
               <p>This is how your abstract will appear to the committee.</p>
             </header>
             <AbstractPreview
-              correspondingAuthor={authorName(me) || me.email}
+              submitter={me}
               abstract={{
                 title: form.title,
                 researchCategory: form.researchCategory,
@@ -625,6 +643,7 @@ export default function AbstractEditor({
               affiliations={previewAffiliations}
               showWordCount
             />
+            <AuthorRoleSummary authors={form.authors} submitter={me} />
 
             {problems.some((problem) => problem.step !== "review") ? (
               <div className={styles.problemList}>

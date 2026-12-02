@@ -17,6 +17,8 @@ type NavItem = {
   icon: string;
   isActive: (pathname: string) => boolean;
   badge?: number;
+  /** What the badge counts, for screen readers. */
+  badgeLabel?: string;
 };
 
 type NavGroup = {
@@ -39,9 +41,15 @@ function startsWith(href: string) {
     pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/** An author's abstract page, /abstracts/{id} (not submit or edit). */
+function isAbstractView(pathname: string) {
+  return /^\/abstracts\/(?!submit$)[^/]+$/.test(pathname);
+}
+
 function buildNavGroups(
   role: StaffRole | undefined,
   mail: { unread: number } | undefined,
+  openChangeRequests: number | undefined,
 ): NavGroup[] {
   const groups: NavGroup[] = [
     {
@@ -57,7 +65,8 @@ function buildNavGroups(
           href: "/profile/abstracts",
           label: "My abstracts",
           icon: "bx-file",
-          isActive: exact("/profile/abstracts"),
+          isActive: (pathname) =>
+            pathname === "/profile/abstracts" || isAbstractView(pathname),
         },
         {
           href: "/abstracts/submit",
@@ -100,10 +109,20 @@ function buildNavGroups(
         isActive: exact("/admin/abstracts"),
       },
       {
+        href: "/admin/abstracts/requests",
+        label: "Change requests",
+        icon: "bx-message-edit",
+        isActive: startsWith("/admin/abstracts/requests"),
+        badge: openChangeRequests,
+        badgeLabel: "open",
+      },
+      {
         href: "/admin/abstracts/all",
         label: "All abstracts",
         icon: "bx-list-ul",
-        isActive: (pathname) => pathname.startsWith("/admin/abstracts/"),
+        isActive: (pathname) =>
+          pathname.startsWith("/admin/abstracts/") &&
+          !pathname.startsWith("/admin/abstracts/requests"),
       },
     );
   }
@@ -182,6 +201,12 @@ export default function DashboardShell({
   const { isAuthenticated, isLoading } = useConvexAuth();
   const user = useQuery(api.users.me);
   const inboxes = useQuery(api.mail.listMyInboxes, isAuthenticated ? {} : "skip");
+  const isCommittee =
+    user?.role === "academic_staff" || user?.role === "super_admin";
+  const openChangeRequests = useQuery(
+    api.abstractWorkflow.countOpenChangeRequests,
+    isAuthenticated && isCommittee ? {} : "skip",
+  );
   const [menuOpen, setMenuOpen] = useState(false);
   // The sidebar only renders after auth resolves on the client, so reading
   // storage during the first render cannot cause a hydration mismatch.
@@ -233,7 +258,11 @@ export default function DashboardShell({
     inboxes && inboxes.length > 0
       ? { unread: inboxes.reduce((sum, inbox) => sum + inbox.unread, 0) }
       : undefined;
-  const groups = buildNavGroups(role, mail);
+  const groups = buildNavGroups(role, mail, openChangeRequests);
+  // The review page and the abstract view put a document beside a sticky
+  // panel, so they take the full width with the rail only.
+  const wide = pathname === "/admin/abstracts" || isAbstractView(pathname);
+  const railOnly = collapsed || wide;
   const activeItem = groups
     .flatMap((group) => group.items)
     .find((item) => item.isActive(pathname));
@@ -245,8 +274,15 @@ export default function DashboardShell({
 
   return (
     <div className={styles.page}>
-      <div className={`${styles.layout} ${collapsed ? styles.collapsed : ""}`}>
+      <div
+        className={[
+          styles.layout,
+          railOnly ? styles.collapsed : "",
+          wide ? styles.wide : "",
+        ].join(" ")}
+      >
         <aside className={styles.sidebar}>
+          {wide ? null : (
           <button
             className={styles.collapseToggle}
             type="button"
@@ -261,9 +297,10 @@ export default function DashboardShell({
               aria-hidden="true"
             />
           </button>
+          )}
           <div
             className={styles.identity}
-            title={collapsed ? displayName : undefined}
+            title={railOnly ? displayName : undefined}
           >
             {user.image ? (
               // Convex storage URLs can be signed and should load directly.
@@ -317,14 +354,14 @@ export default function DashboardShell({
                           href={item.href}
                           className={styles.link}
                           aria-current={active ? "page" : undefined}
-                          title={collapsed ? item.label : undefined}
+                          title={railOnly ? item.label : undefined}
                         >
                           <i className={`bx ${item.icon}`} aria-hidden="true" />
                           <span>{item.label}</span>
                           {item.badge ? (
                             <b
                               className={styles.navBadge}
-                              aria-label={`${item.badge} unread`}
+                              aria-label={`${item.badge} ${item.badgeLabel ?? "unread"}`}
                             >
                               {item.badge >= 100 ? "99+" : item.badge}
                             </b>
@@ -342,7 +379,7 @@ export default function DashboardShell({
                   <Link
                     href="/"
                     className={styles.link}
-                    title={collapsed ? "Back to website" : undefined}
+                    title={railOnly ? "Back to website" : undefined}
                   >
                     <i className="bx bx-home" aria-hidden="true" />
                     <span>Back to website</span>

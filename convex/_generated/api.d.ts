@@ -9,6 +9,7 @@
  */
 
 import type * as ResendOTP from "../ResendOTP.js";
+import type * as abstractWorkflow from "../abstractWorkflow.js";
 import type * as abstracts from "../abstracts.js";
 import type * as adminUsers from "../adminUsers.js";
 import type * as affiliations from "../affiliations.js";
@@ -17,6 +18,8 @@ import type * as auth from "../auth.js";
 import type * as http from "../http.js";
 import type * as keyDates from "../keyDates.js";
 import type * as lib_abstract from "../lib/abstract.js";
+import type * as lib_abstractContent from "../lib/abstractContent.js";
+import type * as lib_abstractWorkflow from "../lib/abstractWorkflow.js";
 import type * as lib_affiliation from "../lib/affiliation.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_content from "../lib/content.js";
@@ -32,6 +35,7 @@ import type * as lib_webhookSignature from "../lib/webhookSignature.js";
 import type * as mail from "../mail.js";
 import type * as mailActions from "../mailActions.js";
 import type * as notifications from "../notifications.js";
+import type * as reviews from "../reviews.js";
 import type * as users from "../users.js";
 
 import type {
@@ -42,6 +46,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   ResendOTP: typeof ResendOTP;
+  abstractWorkflow: typeof abstractWorkflow;
   abstracts: typeof abstracts;
   adminUsers: typeof adminUsers;
   affiliations: typeof affiliations;
@@ -50,6 +55,8 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   keyDates: typeof keyDates;
   "lib/abstract": typeof lib_abstract;
+  "lib/abstractContent": typeof lib_abstractContent;
+  "lib/abstractWorkflow": typeof lib_abstractWorkflow;
   "lib/affiliation": typeof lib_affiliation;
   "lib/auth": typeof lib_auth;
   "lib/content": typeof lib_content;
@@ -65,6 +72,7 @@ declare const fullApi: ApiFromModules<{
   mail: typeof mail;
   mailActions: typeof mailActions;
   notifications: typeof notifications;
+  reviews: typeof reviews;
   users: typeof users;
 }>;
 

@@ -175,7 +175,7 @@ describe("admin abstract filters", () => {
         title: "Cardiac outcomes",
         keywords: ["heart"],
         category: "poster",
-        status: "selected",
+        status: "accepted",
         submittedAt: 2_000,
         reviewedAt: 2_500,
       });
@@ -231,7 +231,7 @@ describe("admin abstract filters", () => {
     expect(await codes({ submittedFrom: 1_500 })).toEqual(["100002"]);
     expect(await codes({ submittedTo: 1_500 })).toEqual(["100001"]);
     expect(
-      await codes({ status: "selected", submittedFrom: 0, submittedTo: 1_500 }),
+      await codes({ status: "accepted", submittedFrom: 0, submittedTo: 1_500 }),
     ).toEqual([]);
   });
 });

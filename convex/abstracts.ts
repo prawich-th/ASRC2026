@@ -2,28 +2,20 @@ import {
   paginationOptsValidator,
   paginationResultValidator,
 } from "convex/server";
-import { Infer, v } from "convex/values";
+import { v } from "convex/values";
 import {
-  formatResearchCategory,
   getAbstractProblems,
   isAllowedSupportingFile,
-  MAX_RESEARCH_CATEGORY_OTHER_LENGTH,
   MAX_SUPPORTING_FILE_BYTES,
   MAX_SUPPORTING_FILES,
-  MAX_ABSTRACT_AUTHORS,
-  MAX_ABSTRACT_KEYWORDS,
-  MAX_ABSTRACT_TITLE_LENGTH,
-  normalizeKeywords,
 } from "../lib/abstractForm";
-import { formatAffiliation } from "../lib/affiliation";
 import {
-  ABSTRACT_DRAFT_WORD_CEILING,
-  ABSTRACT_WORD_LIMIT,
-  countWords,
-  RICH_TEXT_MAX_OPS,
-  richTextToPlainText,
-  sanitizeRichTextOps,
-} from "../lib/richText";
+  isAuthorEditable,
+  isBeforeSubmissionDeadline,
+  SUBMISSION_DEADLINE_LABEL,
+} from "../lib/abstractWorkflow";
+import { presentingNames } from "../lib/authorRoles";
+import { countWords } from "../lib/richText";
 import { internal } from "./_generated/api";
 import { Doc, Id } from "./_generated/dataModel";
 import {
@@ -34,28 +26,28 @@ import {
   QueryCtx,
 } from "./_generated/server";
 import {
-  abstractAuthorValidator,
-  abstractCategoryValidator,
   abstractDetailValidator,
   abstractListFiltersValidator,
-  abstractResearchCategoryValidator,
   abstractSummaryValidator,
   abstractValidator,
   adminAbstractDetailValidator,
   adminAbstractSummaryValidator,
-  adminAbstractValidator,
-  richTextOpValidator,
 } from "./lib/abstract";
-import { requireAffiliation, resolveAffiliation } from "./lib/affiliation";
+import {
+  draftValidator,
+  normalizeDraft,
+  refreshSearchText,
+  withAffiliations,
+} from "./lib/abstractContent";
+import {
+  abstractEmailBase,
+  changeStatus,
+  emailCorrespondingAuthor,
+  recordVersion,
+} from "./lib/abstractWorkflow";
+import { requireAffiliation } from "./lib/affiliation";
 import { getCurrentUser, requireRole } from "./lib/auth";
-import {
-  abstractDecisionEmail,
-  abstractSubmissionEmail,
-} from "./lib/emailTemplates";
-import {
-  getSiteUrl,
-  queueTransactionalEmail,
-} from "./notifications";
+import { abstractSubmissionEmail } from "./lib/emailTemplates";
 
 const ABSTRACT_CODE_PATTERN = /^\d{6}$/;
 const ABSTRACT_CODE_ATTEMPTS = 20;
@@ -90,50 +82,6 @@ async function ensureAbstractCode(
   return code;
 }
 
-/** Rebuilds the denormalized text the staff search index matches against. */
-async function refreshSearchText(
-  ctx: MutationCtx,
-  abstractId: Id<"abstracts">,
-) {
-  const abstract = await ctx.db.get("abstracts", abstractId);
-  if (!abstract) {
-    return;
-  }
-  const owner = await ctx.db.get("users", abstract.ownerId);
-  const affiliationIds = new Set(
-    [
-      ...(abstract.authorList ?? []).map((author) => author.affiliationId),
-      abstract.advisorAffiliationId,
-    ].filter((id): id is Id<"affiliations"> => id !== undefined),
-  );
-  const affiliations = await Promise.all(
-    [...affiliationIds].map((id) => resolveAffiliation(ctx, id)),
-  );
-  const searchText = [
-    abstract.code,
-    abstract.title,
-    formatResearchCategory(
-      abstract.researchCategory,
-      abstract.researchCategoryOther,
-    ),
-    ...abstract.keywords,
-    ...(abstract.authorList ?? []).map((author) => author.name),
-    abstract.advisor,
-    abstract.authors,
-    abstract.affiliation,
-    ...affiliations.map((affiliation) => formatAffiliation(affiliation)),
-    owner?.name,
-    owner?.email,
-    owner?.institution,
-  ]
-    .map((value) => value?.replace(/\s+/g, " ").trim())
-    .filter((value): value is string => Boolean(value))
-    .join(" ");
-  if (searchText !== abstract.searchText) {
-    await ctx.db.patch("abstracts", abstract._id, { searchText });
-  }
-}
-
 function toOwnerAbstract(abstract: Doc<"abstracts">) {
   return {
     _id: abstract._id,
@@ -156,147 +104,13 @@ function toOwnerAbstract(abstract: Doc<"abstracts">) {
     status: abstract.status,
     submittedAt: abstract.submittedAt,
     updatedAt: abstract.updatedAt,
+    withdrawnAt: abstract.withdrawnAt,
+    withdrawalReason: abstract.withdrawalReason,
+    revisionNote: abstract.revisionNote,
+    revisionRequestedAt: abstract.revisionRequestedAt,
+    currentVersion: abstract.currentVersion,
     submitterFeedback: abstract.submitterFeedback,
     reviewedAt: abstract.reviewedAt,
-  };
-}
-
-/**
- * Rewrites affiliation references to their surviving (post-merge) records
- * and returns the referenced affiliations for display.
- */
-async function withAffiliations(
-  ctx: QueryCtx,
-  abstract: Doc<"abstracts">,
-): Promise<{ abstract: Doc<"abstracts">; affiliations: Doc<"affiliations">[] }> {
-  const resolved = new Map<Id<"affiliations">, Doc<"affiliations"> | null>();
-  async function resolve(id: Id<"affiliations"> | undefined) {
-    if (!id) return undefined;
-    if (!resolved.has(id)) {
-      resolved.set(id, await resolveAffiliation(ctx, id));
-    }
-    return resolved.get(id)?._id;
-  }
-
-  const authorList = abstract.authorList
-    ? await Promise.all(
-        abstract.authorList.map(async (author) => ({
-          ...author,
-          affiliationId: await resolve(author.affiliationId),
-        })),
-      )
-    : undefined;
-  const advisorAffiliationId = await resolve(abstract.advisorAffiliationId);
-
-  const affiliations = new Map<Id<"affiliations">, Doc<"affiliations">>();
-  for (const affiliation of resolved.values()) {
-    if (affiliation) affiliations.set(affiliation._id, affiliation);
-  }
-  return {
-    abstract: { ...abstract, authorList, advisorAffiliationId },
-    affiliations: [...affiliations.values()],
-  };
-}
-
-const draftValidator = v.object({
-  title: v.string(),
-  researchCategory: v.optional(abstractResearchCategoryValidator),
-  researchCategoryOther: v.optional(v.string()),
-  authorList: v.array(abstractAuthorValidator),
-  advisor: v.string(),
-  advisorAffiliationId: v.optional(v.id("affiliations")),
-  bodyRich: v.array(richTextOpValidator),
-  keywords: v.array(v.string()),
-  affiliationDeclared: v.boolean(),
-});
-type DraftArgs = Infer<typeof draftValidator>;
-
-/** Validates and normalizes editor input. Incomplete drafts are allowed. */
-async function normalizeDraft(ctx: MutationCtx, args: DraftArgs) {
-  const title = args.title.replace(/\s+/g, " ").trim();
-  if (title.length > MAX_ABSTRACT_TITLE_LENGTH) {
-    throw new Error(
-      `The title must be at most ${MAX_ABSTRACT_TITLE_LENGTH} characters`,
-    );
-  }
-
-  const researchCategory = args.researchCategory;
-  const researchCategoryOther =
-    researchCategory === "other"
-      ? args.researchCategoryOther?.replace(/\s+/g, " ").trim() ||
-        undefined
-      : undefined;
-  if (
-    (researchCategoryOther?.length ?? 0) > MAX_RESEARCH_CATEGORY_OTHER_LENGTH
-  ) {
-    throw new Error(
-      `The research category must be at most ${MAX_RESEARCH_CATEGORY_OTHER_LENGTH} characters`,
-    );
-  }
-
-  const rows = args.authorList.filter(
-    (author) => author.name.trim() || author.affiliationId,
-  );
-  if (rows.length > MAX_ABSTRACT_AUTHORS) {
-    throw new Error(`An abstract can list at most ${MAX_ABSTRACT_AUTHORS} authors`);
-  }
-  let presentingAssigned = false;
-  const authorList = [];
-  for (const author of rows) {
-    const name = author.name.replace(/\s+/g, " ").trim();
-    if (name.length > 200) {
-      throw new Error("Author names must be at most 200 characters");
-    }
-    const presenting: boolean = author.presenting && !presentingAssigned;
-    presentingAssigned ||= presenting;
-    authorList.push({
-      name,
-      affiliationId: author.affiliationId
-        ? (await requireAffiliation(ctx, author.affiliationId))._id
-        : undefined,
-      presenting,
-      facultyAdvisor: author.facultyAdvisor ?? false,
-    });
-  }
-
-  const advisor = args.advisor.replace(/\s+/g, " ").trim();
-  if (advisor.length > 200) {
-    throw new Error("The advisor name must be at most 200 characters");
-  }
-  const advisorAffiliationId = args.advisorAffiliationId
-    ? (await requireAffiliation(ctx, args.advisorAffiliationId))._id
-    : undefined;
-
-  const bodyRich = sanitizeRichTextOps(args.bodyRich);
-  if (bodyRich.length > RICH_TEXT_MAX_OPS) {
-    throw new Error("The abstract has too much formatting to save");
-  }
-  const body = richTextToPlainText(bodyRich);
-  if (countWords(body) > ABSTRACT_DRAFT_WORD_CEILING) {
-    throw new Error(
-      `The abstract is far over the ${ABSTRACT_WORD_LIMIT}-word limit`,
-    );
-  }
-
-  const keywords = normalizeKeywords(args.keywords);
-  if (keywords.length > MAX_ABSTRACT_KEYWORDS) {
-    throw new Error(`Use at most ${MAX_ABSTRACT_KEYWORDS} keywords`);
-  }
-  if (keywords.some((keyword) => keyword.length > 60)) {
-    throw new Error("Keywords must be at most 60 characters each");
-  }
-
-  return {
-    title,
-    researchCategory,
-    researchCategoryOther,
-    authorList,
-    advisor,
-    advisorAffiliationId,
-    bodyRich,
-    body,
-    keywords,
-    affiliationDeclared: args.affiliationDeclared,
   };
 }
 
@@ -306,16 +120,13 @@ function toAbstractOwner(user: Doc<"users">) {
     name: user.name,
     email: user.email,
     firstName: user.firstName,
+    otherName: user.otherName,
     lastName: user.lastName,
     institution: user.institution,
   };
 }
 
-function canOwnerEdit(status: Doc<"abstracts">["status"]): boolean {
-  return status === "draft" || status === "revision_requested";
-}
-
-async function getOwnedAbstractOrThrow(
+export async function getOwnedAbstractOrThrow(
   ctx: QueryCtx | MutationCtx,
   userId: Id<"users">,
   abstractId: Id<"abstracts">,
@@ -368,6 +179,10 @@ export const listMine = query({
       submittedAt: item.submittedAt,
       submitterFeedback: item.submitterFeedback,
       reviewedAt: item.reviewedAt,
+      wordCount: countWords(item.body),
+      revisionNote: item.revisionNote,
+      revisionRequestedAt: item.revisionRequestedAt,
+      withdrawnAt: item.withdrawnAt,
     }));
   },
 });
@@ -397,7 +212,7 @@ export const createDraft = mutation({
   returns: abstractValidator,
   handler: async (ctx, args) => {
     const user = await getCurrentUser(ctx);
-    const draft = await normalizeDraft(ctx, args);
+    const draft = await normalizeDraft(ctx, args, user);
     const abstractId = await ctx.db.insert("abstracts", {
       ownerId: user._id,
       code: await allocateAbstractCode(ctx),
@@ -422,12 +237,14 @@ export const updateDraft = mutation({
   handler: async (ctx, { abstractId, ...args }) => {
     const user = await getCurrentUser(ctx);
     const abstract = await getOwnedAbstractOrThrow(ctx, user._id, abstractId);
-    if (!canOwnerEdit(abstract.status)) {
-      throw new Error("Only drafts or revision requests can be edited");
+    if (!isAuthorEditable(abstract.status)) {
+      throw new Error(
+        "This abstract is locked. Use Request a correction for small fixes",
+      );
     }
 
     await ctx.db.patch("abstracts", abstract._id, {
-      ...(await normalizeDraft(ctx, args)),
+      ...(await normalizeDraft(ctx, args, user)),
       updatedAt: Date.now(),
     });
     await refreshSearchText(ctx, abstract._id);
@@ -487,7 +304,7 @@ export const addSupportingFile = mutation({
       await ctx.storage.delete(args.storageId);
       throw new Error(message);
     };
-    if (!canOwnerEdit(abstract.status)) {
+    if (!isAuthorEditable(abstract.status)) {
       return await discard(
         "Supporting material can only change while the abstract is editable",
       );
@@ -540,7 +357,7 @@ export const removeSupportingFile = mutation({
       throw new Error("File not found");
     }
     const abstract = await getOwnedAbstractOrThrow(ctx, user._id, file.abstractId);
-    if (!canOwnerEdit(abstract.status)) {
+    if (!isAuthorEditable(abstract.status)) {
       throw new Error(
         "Supporting material can only change while the abstract is editable",
       );
@@ -551,6 +368,11 @@ export const removeSupportingFile = mutation({
   },
 });
 
+/**
+ * draft → submitted (before the deadline) or revision_requested → resubmitted
+ * (any time, because the committee asked). Both lock the abstract and freeze
+ * a new version.
+ */
 export const submitDraft = mutation({
   args: { abstractId: v.id("abstracts") },
   returns: abstractValidator,
@@ -558,8 +380,15 @@ export const submitDraft = mutation({
     const user = await getCurrentUser(ctx);
     const abstract = await getOwnedAbstractOrThrow(ctx, user._id, args.abstractId);
 
-    if (!canOwnerEdit(abstract.status)) {
+    if (!isAuthorEditable(abstract.status)) {
       throw new Error("Only drafts or revision requests can be submitted");
+    }
+    const resubmission = abstract.status === "revision_requested";
+    const now = Date.now();
+    if (!resubmission && !isBeforeSubmissionDeadline(now)) {
+      throw new Error(
+        `Submissions closed on ${SUBMISSION_DEADLINE_LABEL}`,
+      );
     }
     const authorList = abstract.authorList ?? [];
     const problems = getAbstractProblems({
@@ -585,12 +414,18 @@ export const submitDraft = mutation({
       }
     }
 
-    const now = Date.now();
     const code = await ensureAbstractCode(ctx, abstract);
-    await ctx.db.patch("abstracts", abstract._id, {
-      status: "submitted",
-      submittedAt: now,
-      updatedAt: now,
+    await changeStatus(
+      ctx,
+      abstract,
+      resubmission ? "resubmitted" : "submitted",
+      { kind: "author", userId: user._id },
+      // Keep the first submission time; resubmissions are dated by version.
+      { submittedAt: abstract.submittedAt ?? now },
+    );
+    const version = await recordVersion(ctx, abstract._id, {
+      reason: resubmission ? "resubmission" : "submission",
+      createdBy: user._id,
     });
     // The submitter's profile may have changed since the draft was saved.
     await refreshSearchText(ctx, abstract._id);
@@ -599,15 +434,16 @@ export const submitDraft = mutation({
     if (!submittedAbstract) {
       throw new Error("Could not submit abstract");
     }
-    await queueTransactionalEmail(
+    const { base, owner } = await abstractEmailBase(ctx, abstract._id);
+    await emailCorrespondingAuthor(
       ctx,
-      user.email,
+      owner,
       abstractSubmissionEmail({
-        title: submittedAbstract.title,
+        ...base,
         submissionId: code,
         submittedAt: now,
-        resubmission: abstract.status === "revision_requested",
-        url: getSiteUrl(`/abstracts/${submittedAbstract._id}`),
+        resubmission,
+        version,
       }),
     );
     return toOwnerAbstract(submittedAbstract);
@@ -622,7 +458,10 @@ export const listForReview = query({
   returns: paginationResultValidator(adminAbstractSummaryValidator),
   handler: async (ctx, args) => {
     await requireRole(ctx, ["academic_staff"]);
-    const { status, submittedFrom: from, submittedTo: to } = args;
+    const { submittedFrom: from, submittedTo: to } = args;
+    // "pending" spans two statuses, so it is matched after the index scan.
+    const pending = args.status === "pending";
+    const status = args.status === "pending" ? undefined : args.status;
     const category = args.category === "none" ? undefined : args.category;
     const hasCategory = args.category !== undefined;
     const order = args.order === "oldest" ? "asc" : "desc";
@@ -690,6 +529,12 @@ export const listForReview = query({
           // index already applied is harmless.
           q.neq(q.field("status"), "draft"),
           status === undefined ? true : q.eq(q.field("status"), status),
+          pending
+            ? q.or(
+                q.eq(q.field("status"), "submitted"),
+                q.eq(q.field("status"), "resubmitted"),
+              )
+            : true,
           hasCategory ? q.eq(q.field("category"), category) : true,
           from === undefined ? true : q.gte(q.field("submittedAt"), from),
           to === undefined ? true : q.lt(q.field("submittedAt"), to),
@@ -723,6 +568,8 @@ export const listForReview = query({
             authorNames: (abstract.authorList ?? [])
               .map((author) => author.name)
               .filter(Boolean),
+            presentingNames: presentingNames(abstract.authorList ?? []),
+            currentVersion: abstract.currentVersion,
             category: abstract.category,
             status: abstract.status,
             submittedAt: abstract.submittedAt,
@@ -758,76 +605,6 @@ export const getForReview = query({
       affiliations: resolved.affiliations,
       files,
     };
-  },
-});
-
-export const saveReview = mutation({
-  args: {
-    abstractId: v.id("abstracts"),
-    privateNotes: v.optional(v.string()),
-    submitterFeedback: v.optional(v.string()),
-    decision: v.optional(
-      v.union(
-        v.literal("selected"),
-        v.literal("rejected"),
-        v.literal("revision_requested"),
-      ),
-    ),
-    category: v.optional(abstractCategoryValidator),
-  },
-  returns: adminAbstractValidator,
-  handler: async (ctx, args) => {
-    const reviewer = await requireRole(ctx, ["academic_staff"]);
-    const abstract = await ctx.db.get("abstracts", args.abstractId);
-    if (!abstract) {
-      throw new Error("Abstract not found");
-    }
-    if (abstract.status === "draft") {
-      throw new Error("Draft abstracts cannot be reviewed");
-    }
-    if (args.decision !== undefined && abstract.status !== "submitted") {
-      throw new Error("Only submitted abstracts can receive a review decision");
-    }
-
-    const privateNotes = args.privateNotes?.trim() || undefined;
-    const submitterFeedback = args.submitterFeedback?.trim() || undefined;
-    if (args.decision === "revision_requested" && !submitterFeedback) {
-      throw new Error("Submitter feedback is required when requesting revisions");
-    }
-    if (args.decision === "selected" && args.category === undefined) {
-      throw new Error("Select an oral or poster presentation category");
-    }
-    const now = Date.now();
-    const code = await ensureAbstractCode(ctx, abstract);
-    await ctx.db.patch("abstracts", abstract._id, {
-      privateNotes,
-      submitterFeedback,
-      category: args.decision === "selected" ? args.category : abstract.category,
-      status: args.decision ?? abstract.status,
-      reviewedBy: reviewer._id,
-      reviewedAt: now,
-      updatedAt: now,
-    });
-    const updated = await ctx.db.get("abstracts", abstract._id);
-    if (!updated) {
-      throw new Error("Could not save abstract review");
-    }
-    if (args.decision !== undefined) {
-      const owner = await ctx.db.get("users", abstract.ownerId);
-      await queueTransactionalEmail(
-        ctx,
-        owner?.email,
-        abstractDecisionEmail({
-          decision: args.decision,
-          title: updated.title,
-          submissionId: code,
-          feedback: updated.submitterFeedback,
-          category: updated.category,
-          url: getSiteUrl(`/abstracts/${updated._id}`),
-        }),
-      );
-    }
-    return updated;
   },
 });
 

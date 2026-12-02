@@ -185,31 +185,33 @@ describe("tiered administration", () => {
     const participant = t.withIdentity({ subject: ids.participant });
 
     await expect(
-      staff.mutation(api.abstracts.saveReview, {
-        abstractId,
-        decision: "selected",
-      }),
+      staff.mutation(api.reviews.decide, { abstractId, decision: "accepted" }),
     ).rejects.toThrow("Unauthorized");
 
     await expect(
-      academic.mutation(api.abstracts.saveReview, {
-        abstractId,
-        decision: "selected",
-      }),
-    ).rejects.toThrow("Select an oral or poster presentation category");
+      academic.mutation(api.reviews.decide, { abstractId, decision: "accepted" }),
+    ).rejects.toThrow("Choose oral or poster");
 
-    await academic.mutation(api.abstracts.saveReview, {
+    await academic.mutation(api.reviews.saveDraft, {
       abstractId,
       privateNotes: "Internal scoring note",
-      submitterFeedback: "Strong submission.",
-      decision: "selected",
-      category: "oral",
+      feedback: "Strong submission.",
+      scores: { quality: 5, clarity: 4 },
     });
+    // Draft feedback stays hidden from the author until the decision.
+    const draftView = await participant.query(api.abstracts.getMineById, {
+      abstractId,
+    });
+    expect(draftView?.abstract.submitterFeedback).toBeUndefined();
+    expect(draftView?.abstract).not.toHaveProperty("reviewFeedback");
+
+    await academic.mutation(api.reviews.saveDraft, { abstractId, format: "oral" });
+    await academic.mutation(api.reviews.decide, { abstractId, decision: "accepted" });
 
     const ownerView = await participant.query(api.abstracts.getMineById, {
       abstractId,
     });
-    expect(ownerView?.abstract.status).toBe("selected");
+    expect(ownerView?.abstract.status).toBe("accepted");
     expect(ownerView?.abstract.category).toBe("oral");
     expect(ownerView?.abstract.submitterFeedback).toBe("Strong submission.");
     expect(ownerView?.abstract).not.toHaveProperty("privateNotes");
@@ -270,11 +272,13 @@ describe("tiered administration", () => {
     });
     const academic = t.withIdentity({ subject: ids.academic });
 
-    const reviewed = await academic.mutation(api.abstracts.saveReview, {
+    await academic.mutation(api.reviews.saveDraft, {
       abstractId,
       privateNotes: "Continue reviewing",
     });
-    expect(reviewed.status).toBe("submitted");
+    const reviewed = await t.run((ctx) => ctx.db.get("abstracts", abstractId));
+    expect(reviewed?.status).toBe("submitted");
+    expect(reviewed?.privateNotes).toBe("Continue reviewing");
   });
 
   test("revision requests require feedback and owners can edit then resubmit", async () => {
@@ -300,24 +304,26 @@ describe("tiered administration", () => {
     const participant = t.withIdentity({ subject: ids.participant });
 
     await expect(
-      academic.mutation(api.abstracts.saveReview, {
+      academic.mutation(api.abstractWorkflow.requestRevision, {
         abstractId,
-        decision: "revision_requested",
+        note: "  ",
       }),
-    ).rejects.toThrow("feedback is required");
+    ).rejects.toThrow("A note to the author is required");
 
-    await academic.mutation(api.abstracts.saveReview, {
+    await academic.mutation(api.reviews.saveDraft, {
       abstractId,
       privateNotes: "Needs clearer methods",
-      submitterFeedback: "Please clarify the methods section.",
-      decision: "revision_requested",
+    });
+    await academic.mutation(api.abstractWorkflow.requestRevision, {
+      abstractId,
+      note: "Please clarify the methods section.",
     });
 
     const returned = await participant.query(api.abstracts.getMineById, {
       abstractId,
     });
     expect(returned?.abstract.status).toBe("revision_requested");
-    expect(returned?.abstract.submitterFeedback).toContain("clarify");
+    expect(returned?.abstract.revisionNote).toContain("clarify");
     expect(returned?.abstract).not.toHaveProperty("privateNotes");
 
     const affiliationId = await t.run(async (ctx) => {
@@ -344,10 +350,10 @@ describe("tiered administration", () => {
     const resubmitted = await participant.mutation(api.abstracts.submitDraft, {
       abstractId,
     });
-    expect(resubmitted.status).toBe("submitted");
+    expect(resubmitted.status).toBe("resubmitted");
 
     const pending = await academic.query(api.abstracts.listForReview, {
-      status: "submitted",
+      status: "pending",
       paginationOpts: { cursor: null, numItems: 10 },
     });
     expect(pending.page.map((item) => item.abstract._id)).toContain(abstractId);

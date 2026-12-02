@@ -27,3 +27,10 @@ The design system lives at https://claude.ai/artifact/EaTKroAmpmvTh818t3wVzp
 Before any UI work, read its project/README.md and project/tokens.json.
 Use its tokens instead of hardcoded colours, sizes, radii or shadows.
 Brand hues (tu-red, green, orange, gray) must not change.
+
+## Icons
+Icons are Boxicons (Pro, basic regular webfont loaded in `app/globals.scss`).
+Use `<i className="bx bx-{name}" aria-hidden="true" />`; icon-only buttons need an `aria-label`.
+Never guess a name: check it exists in `node_modules/@boxicons/core/icons.json`
+(a missing name renders blank). The `boxicons` agent skill
+(`.claude/skills/boxicons/SKILL.md`, `.agents/skills/boxicons/SKILL.md`) has the full guide.
