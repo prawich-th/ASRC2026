@@ -247,24 +247,63 @@ describe("online abstract submission", () => {
     ).rejects.toThrow("Every author needs an affiliation.");
   });
 
-  test("uploader owns submissions without a presenter or advisor and author advisor flags persist", async () => {
+  test("uploader owns submissions; a faculty advisor can't be the presenting author", async () => {
     const { alice, staff, ids } = await setup();
     const affiliation = await staff.mutation(api.affiliations.create, THAMMASAT);
-    for (const facultyAdvisor of [false, true]) {
-      const draft = await alice.mutation(api.abstracts.createDraft, {
+    const student = await alice.mutation(api.abstracts.createDraft, {
+      ...draftArgs(affiliation._id, "Short body"),
+      advisor: "",
+      advisorAffiliationId: undefined,
+      authorList: [
+        { name: "Alice", affiliationId: affiliation._id, presenting: true },
+        {
+          name: "Dr Advisor",
+          affiliationId: affiliation._id,
+          presenting: false,
+          facultyAdvisor: true,
+        },
+      ],
+    });
+    const submitted = await alice.mutation(api.abstracts.submitDraft, {
+      abstractId: student._id,
+    });
+    expect(submitted.status).toBe("submitted");
+    expect(submitted.ownerId).toBe(ids.alice);
+    expect(submitted.authorList?.[1].facultyAdvisor).toBe(true);
+
+    // The API refuses an advisor who presents, whatever the UI sends.
+    await expect(
+      alice.mutation(api.abstracts.createDraft, {
         ...draftArgs(affiliation._id, "Short body"),
-        advisor: "",
-        advisorAffiliationId: undefined,
-        authorList: [{ name: "Alice", affiliationId: affiliation._id, presenting: false, facultyAdvisor }],
-      });
-      const submitted = await alice.mutation(api.abstracts.submitDraft, { abstractId: draft._id });
-      expect(submitted.status).toBe("submitted");
-      expect(submitted.ownerId).toBe(ids.alice);
-      expect(submitted.authorList?.[0].facultyAdvisor).toBe(facultyAdvisor);
-    }
+        authorList: [
+          {
+            name: "Dr Advisor",
+            affiliationId: affiliation._id,
+            presenting: true,
+            facultyAdvisor: true,
+          },
+        ],
+      }),
+    ).rejects.toThrow("Faculty advisors can't present");
+
+    // Without an eligible presenter the abstract can't be submitted.
+    const advisorOnly = await alice.mutation(api.abstracts.createDraft, {
+      ...draftArgs(affiliation._id, "Short body"),
+      authorList: [
+        {
+          name: "Dr Advisor",
+          affiliationId: affiliation._id,
+          presenting: false,
+          facultyAdvisor: true,
+        },
+      ],
+    });
+    await expect(
+      alice.mutation(api.abstracts.submitDraft, { abstractId: advisorOnly._id }),
+    ).rejects.toThrow("Select at least one presenting author.");
   });
 
-  test("only one presenting author is kept and formatting is preserved", async () => {
+  test("several presenting authors are kept and formatting is preserved", async () => {
     const { alice, staff } = await setup();
     const affiliation = await staff.mutation(api.affiliations.create, THAMMASAT);
     const draft = await alice.mutation(api.abstracts.createDraft, {
@@ -283,7 +322,7 @@ describe("online abstract submission", () => {
     });
     expect(draft.authorList?.map((author) => author.presenting)).toEqual([
       true,
-      false,
+      true,
     ]);
     expect(draft.body).toBe("E. coli grew in H2O.");
     expect(draft.bodyRich?.[0]).toEqual({

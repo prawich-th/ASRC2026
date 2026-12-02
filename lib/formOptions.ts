@@ -62,8 +62,27 @@ export const ABSTRACT_STATUSES = [
   "draft",
   "submitted",
   "revision_requested",
-  "selected",
+  "resubmitted",
+  "accepted",
   "rejected",
+  "withdrawn",
+] as const;
+
+/**
+ * Statuses still accepted by the schema for documents written before the
+ * withdrawal workflow. `selected` is read as `accepted` everywhere and is
+ * rewritten by `migrations:acceptSelectedAbstracts`.
+ */
+export const LEGACY_ABSTRACT_STATUSES = ["selected"] as const;
+
+export const ABSTRACT_CHANGE_REQUEST_TYPES = ["correction", "withdrawal"] as const;
+
+export const ABSTRACT_CHANGE_REQUEST_STATUSES = [
+  "open",
+  "applied",
+  "revision_requested",
+  "approved",
+  "declined",
 ] as const;
 
 export const USER_ROLES = [

@@ -1,55 +1,66 @@
 import { formatAffiliation } from "./affiliation";
-import { ABSTRACT_STATUSES } from "./formOptions";
+import {
+  AbstractStatus,
+  normalizeStatus,
+  StoredAbstractStatus,
+} from "./abstractWorkflow";
 
-export type AbstractStatus = (typeof ABSTRACT_STATUSES)[number];
+export type { AbstractStatus, StoredAbstractStatus };
 
-export function getAbstractStatusLabel(status: AbstractStatus): string {
-  switch (status) {
+export function getAbstractStatusLabel(status: StoredAbstractStatus): string {
+  switch (normalizeStatus(status)) {
     case "draft":
-      return "Drafting";
+      return "Draft";
     case "submitted":
-      return "Submitted for Review";
+      return "Submitted";
     case "revision_requested":
-      return "Revision Requested";
-    case "selected":
-      return "Selected for Presentation";
+      return "Revision requested";
+    case "resubmitted":
+      return "Resubmitted";
+    case "accepted":
+      return "Accepted";
     case "rejected":
-      return "Not Selected";
-    default:
-      return status;
+      return "Not accepted";
+    case "withdrawn":
+      return "Withdrawn";
   }
 }
 
-export function getAbstractStatusTone(status: AbstractStatus): "red" | "green" | "orange" | "gray" {
-  switch (status) {
-    case "submitted":
-      return "red";
-    case "revision_requested":
-      return "orange";
-    case "selected":
+/** Badge variants from the design system: success, pending, danger, neutral. */
+export function getAbstractStatusTone(
+  status: StoredAbstractStatus,
+): "red" | "green" | "orange" | "gray" {
+  switch (normalizeStatus(status)) {
+    case "accepted":
       return "green";
-    case "rejected":
-      return "gray";
-    case "draft":
-    default:
+    case "submitted":
+    case "resubmitted":
+    case "revision_requested":
       return "orange";
+    case "rejected":
+    case "withdrawn":
+      return "red";
+    case "draft":
+      return "gray";
   }
 }
 
-export function getAbstractStatusMessage(status: AbstractStatus): string {
-  switch (status) {
+export function getAbstractStatusMessage(status: StoredAbstractStatus): string {
+  switch (normalizeStatus(status)) {
     case "draft":
       return "This abstract is saved as a draft. Submit it when you are ready for the scientific committee to review it.";
     case "submitted":
-      return "Your abstract has been submitted and is awaiting review. You will be notified when the scientific committee updates the result.";
+      return "Your abstract has been submitted and is locked while the scientific committee reviews it. You can withdraw it, or request a correction for small fixes.";
+    case "resubmitted":
+      return "Your revised abstract has been resubmitted and is locked again while the scientific committee reviews it.";
     case "revision_requested":
-      return "The committee has requested changes. Review the feedback below, revise your abstract, and resubmit it.";
-    case "selected":
-      return "Congratulations. The scientific committee has selected your abstract for presentation. Please watch this page and your email for further instructions.";
+      return "The committee has asked for a revision. Your abstract is unlocked: edit it, then resubmit it.";
+    case "accepted":
+      return "Congratulations. The scientific committee has accepted your abstract for presentation. Please watch this page and your email for further instructions.";
     case "rejected":
-      return "The scientific committee has completed its review. Unfortunately, your abstract was not selected for presentation this year. Thank you for submitting to ASRC.";
-    default:
-      return "Your abstract has been saved in the system.";
+      return "The scientific committee has completed its review. Unfortunately, your abstract was not accepted for presentation this year. Thank you for submitting to ASRC.";
+    case "withdrawn":
+      return "This abstract has been withdrawn and is no longer under review. A withdrawn abstract can't be restored.";
   }
 }
 

@@ -9,7 +9,10 @@ type EmailContent = {
   text: string;
 };
 
-type AbstractDecision = "selected" | "rejected" | "revision_requested";
+type AbstractDecision = "accepted" | "rejected";
+
+/** The author line with role glyphs (✉ † ‡) and its legend, from lib/authorRoles. */
+export type EmailAuthors = { line: string; legend: string[] };
 type AbstractCategory = "oral" | "poster";
 
 const CATEGORY_LABELS: Record<AbstractCategory, string> = {
@@ -290,6 +293,57 @@ function feedbackBlock(feedback: string): string {
   </div>`;
 }
 
+/** A note from the author or the committee, set apart like reviewer feedback. */
+function noteBlock(label: string, note: string): string {
+  return `<div style="margin-top:24px;padding:16px 20px;border:1px solid ${t.line};border-left:4px solid ${t.orange};border-radius:${t.radiusSm};">
+    <div style="color:${t.inkMuted};font-size:12px;font-weight:600;letter-spacing:0.08em;line-height:1.4;text-transform:uppercase;">${escapeHtml(label)}</div>
+    <div style="margin-top:8px;${bodyText}">${textToHtml(note)}</div>
+  </div>`;
+}
+
+// U+2709 has an emoji form in some mail apps; VS15 asks for the text glyph.
+function textGlyphs(value: string): string {
+  return value.replaceAll("✉", "✉\uFE0E");
+}
+
+function authorRows(authors?: EmailAuthors) {
+  return authors?.line ? [{ label: "Authors", value: authors.line }] : [];
+}
+
+function authorLegendHtml(authors?: EmailAuthors): string {
+  if (!authors?.line || authors.legend.length === 0) return "";
+  return `<p style="margin:8px 0 0;color:${t.inkMuted};font-size:14px;line-height:1.5;">${authors.legend
+    .map((line) => escapeHtml(textGlyphs(line)))
+    .join("<br>")}</p>`;
+}
+
+function authorLegendText(authors?: EmailAuthors): string {
+  if (!authors?.line || authors.legend.length === 0) return "";
+  return `\n${authors.legend.join("\n")}`;
+}
+
+/** Details card with the author line, then the role legend under it. */
+function abstractDetails(
+  rows: Array<{ label: string; value: string; numeric?: boolean }>,
+  authors?: EmailAuthors,
+): string {
+  const withAuthors = [...rows, ...authorRows(authors)].map((row) =>
+    row.label === "Authors" ? { ...row, value: textGlyphs(row.value) } : row,
+  );
+  return detailCard(withAuthors) + authorLegendHtml(authors);
+}
+
+function detailsText(
+  rows: Array<{ label: string; value: string }>,
+  authors?: EmailAuthors,
+): string {
+  return (
+    [...rows, ...authorRows(authors)]
+      .map((row) => `${row.label}: ${row.value}`)
+      .join("\n") + authorLegendText(authors)
+  );
+}
+
 const OPTED_IN_FOOTER =
   "You are receiving conference updates because you opted in to email notifications.";
 
@@ -429,13 +483,21 @@ export function abstractSubmissionEmail(args: {
   submittedAt: number;
   resubmission: boolean;
   url: string;
+  authors?: EmailAuthors;
+  version?: number;
 }): EmailContent {
   const heading = args.resubmission
     ? "Your revised abstract has been received"
     : "Your abstract has been received";
   const intro = args.resubmission
     ? "Thank you for submitting your revised abstract. It is now back with the review team."
-    : "Thank you for submitting your abstract to ASRC 2027. It is now ready for review.";
+    : "Thank you for submitting your abstract to ASRC 2027. It is now locked and ready for review.";
+  const rows = [
+    { label: "Abstract", value: args.title },
+    { label: "Submission ID", value: args.submissionId, numeric: true },
+    ...(args.version ? [{ label: "Version", value: String(args.version), numeric: true }] : []),
+    { label: "Received", value: formatDate(args.submittedAt) },
+  ];
 
   return {
     subject: `ASRC 2027: ${heading}`,
@@ -446,14 +508,10 @@ export function abstractSubmissionEmail(args: {
       ring: "green",
       heading,
       intro,
-      detailsHtml: detailCard([
-        { label: "Abstract", value: args.title },
-        { label: "Submission ID", value: args.submissionId, numeric: true },
-        { label: "Received", value: formatDate(args.submittedAt) },
-      ]),
+      detailsHtml: abstractDetails(rows, args.authors),
       action: { label: "View your abstract", url: args.url },
     }),
-    text: `${heading}\n\n${intro}\n\nAbstract: ${args.title}\nSubmission ID: ${args.submissionId}\nReceived: ${formatDate(args.submittedAt)}\n\nView your abstract: ${args.url}`,
+    text: `${heading}\n\n${intro}\n\n${detailsText(rows, args.authors)}\n\nView your abstract: ${args.url}`,
   };
 }
 
@@ -462,23 +520,24 @@ export function abstractDecisionEmail(args: {
   title: string;
   submissionId: string;
   feedback?: string;
-  /** Presentation type assigned when the abstract is selected. */
+  /** Presentation type assigned when the abstract is accepted. */
   category?: AbstractCategory;
   url: string;
+  authors?: EmailAuthors;
 }): EmailContent {
   const categoryLabel =
-    args.decision === "selected" && args.category
+    args.decision === "accepted" && args.category
       ? CATEGORY_LABELS[args.category]
       : undefined;
   const copy = {
-    selected: {
-      label: "Abstract selected",
+    accepted: {
+      label: "Abstract accepted",
       tone: "success" as const,
       ring: "celebrate" as const,
-      heading: "Your abstract has been selected",
+      heading: "Your abstract has been accepted",
       intro: categoryLabel
-        ? `Congratulations. The review team has selected your abstract for ${categoryLabel.toLowerCase()} at ASRC 2027.`
-        : "Congratulations. The review team has selected your abstract for ASRC 2027.",
+        ? `Congratulations. The review team has accepted your abstract for ${categoryLabel.toLowerCase()} at ASRC 2027.`
+        : "Congratulations. The review team has accepted your abstract for ASRC 2027.",
       action: "View decision",
     },
     rejected: {
@@ -487,17 +546,8 @@ export function abstractDecisionEmail(args: {
       ring: "gray" as const,
       heading: "A decision has been made on your abstract",
       intro:
-        "The review team has completed its assessment. Unfortunately, your abstract was not selected for ASRC 2027. Thank you for sharing your work with us.",
+        "The review team has completed its assessment. Unfortunately, your abstract was not accepted for ASRC 2027. Thank you for sharing your work with us.",
       action: "View decision",
-    },
-    revision_requested: {
-      label: "Revision requested",
-      tone: "pending" as const,
-      ring: "orange" as const,
-      heading: "Revisions are requested for your abstract",
-      intro:
-        "The review team has requested changes before making a final decision. Please review the feedback and resubmit your abstract.",
-      action: "Review and revise",
     },
   }[args.decision];
   const rows = [
@@ -519,10 +569,226 @@ export function abstractDecisionEmail(args: {
       heading: copy.heading,
       intro: copy.intro,
       detailsHtml:
-        detailCard(rows) + (args.feedback ? feedbackBlock(args.feedback) : ""),
+        abstractDetails(rows, args.authors) +
+        (args.feedback ? feedbackBlock(args.feedback) : ""),
       action: { label: copy.action, url: args.url },
     }),
-    text: `${copy.heading}\n\n${copy.intro}\n\n${textRows.map((row) => `${row.label}: ${row.value}`).join("\n")}\n\nView your abstract: ${args.url}`,
+    text: `${copy.heading}\n\n${copy.intro}\n\n${detailsText(textRows, args.authors)}\n\nView your abstract: ${args.url}`,
+  };
+}
+
+type AbstractEmailBase = {
+  title: string;
+  submissionId: string;
+  url: string;
+  authors?: EmailAuthors;
+};
+
+/** Sent to the corresponding author when the committee asks for a revision. */
+export function revisionRequestedEmail(
+  args: AbstractEmailBase & { note: string },
+): EmailContent {
+  const heading = "Please revise your abstract";
+  const intro =
+    "The scientific committee has asked for a revision. Your abstract is unlocked: edit it in the online editor, then resubmit it. You can resubmit after the submission deadline because the committee asked.";
+  const rows = [
+    { label: "Abstract", value: args.title },
+    { label: "Submission ID", value: args.submissionId, numeric: true },
+  ];
+  return {
+    subject: `ASRC 2027: ${heading}`,
+    html: brandedEmail({
+      preview: `${heading}: ${args.title}`,
+      label: "Revision requested",
+      tone: "pending",
+      ring: "orange",
+      heading,
+      intro,
+      detailsHtml:
+        abstractDetails(rows, args.authors) +
+        noteBlock("Committee note", args.note),
+      action: { label: "Revise your abstract", url: args.url },
+    }),
+    text: `${heading}\n\n${intro}\n\n${detailsText(rows, args.authors)}\n\nCommittee note:\n${args.note}\n\nRevise your abstract: ${args.url}`,
+  };
+}
+
+/** Sent when an abstract is withdrawn, by the author or by committee approval. */
+export function abstractWithdrawnEmail(
+  args: AbstractEmailBase & {
+    byCommittee: boolean;
+    withdrawnAt: number;
+    reason?: string;
+    response?: string;
+  },
+): EmailContent {
+  const heading = "Your abstract has been withdrawn";
+  const intro = args.byCommittee
+    ? "The scientific committee has approved your withdrawal request. The abstract has been removed from the programme and can't be restored."
+    : "Your abstract has been withdrawn and removed from review. It can't be restored. You can submit a new abstract before the submission deadline.";
+  const rows = [
+    { label: "Abstract", value: args.title },
+    { label: "Submission ID", value: args.submissionId, numeric: true },
+    { label: "Withdrawn", value: formatDate(args.withdrawnAt) },
+  ];
+  const notes = [
+    ...(args.reason ? [{ label: "Your reason", value: args.reason }] : []),
+    ...(args.response
+      ? [{ label: "Committee response", value: args.response }]
+      : []),
+  ];
+  return {
+    subject: `ASRC 2027: ${heading}`,
+    html: brandedEmail({
+      preview: `${heading}: ${args.title}`,
+      label: "Abstract withdrawn",
+      tone: "error",
+      ring: "gray",
+      heading,
+      intro,
+      detailsHtml:
+        abstractDetails(rows, args.authors) +
+        notes.map((note) => noteBlock(note.label, note.value)).join(""),
+      action: { label: "View your abstract", url: args.url },
+    }),
+    text: `${heading}\n\n${intro}\n\n${detailsText([...rows, ...notes], args.authors)}\n\nView your abstract: ${args.url}`,
+  };
+}
+
+/** Receipt for a correction request. */
+export function correctionReceivedEmail(
+  args: AbstractEmailBase & { message: string; receivedAt: number },
+): EmailContent {
+  const heading = "We received your correction request";
+  const intro =
+    "The scientific committee will review your request. Your abstract stays locked; you'll get another email when the committee responds.";
+  const rows = [
+    { label: "Abstract", value: args.title },
+    { label: "Submission ID", value: args.submissionId, numeric: true },
+    { label: "Received", value: formatDate(args.receivedAt) },
+  ];
+  return {
+    subject: `ASRC 2027: ${heading}`,
+    html: brandedEmail({
+      preview: `${heading}: ${args.title}`,
+      label: "Correction request",
+      tone: "pending",
+      ring: "green",
+      heading,
+      intro,
+      detailsHtml:
+        abstractDetails(rows, args.authors) +
+        noteBlock("Your request", args.message),
+      action: { label: "View your abstract", url: args.url },
+    }),
+    text: `${heading}\n\n${intro}\n\n${detailsText(rows, args.authors)}\n\nYour request:\n${args.message}\n\nView your abstract: ${args.url}`,
+  };
+}
+
+/** The committee's answer to a correction or withdrawal request. */
+export function changeRequestOutcomeEmail(
+  args: AbstractEmailBase & {
+    outcome: "correction_applied" | "correction_declined" | "withdrawal_declined";
+    response?: string;
+    version?: number;
+  },
+): EmailContent {
+  const copy = {
+    correction_applied: {
+      heading: "Your correction has been applied",
+      label: "Correction applied",
+      tone: "success" as const,
+      ring: "green" as const,
+      intro:
+        "The scientific committee has applied your requested correction. The updated abstract is now the version under review.",
+    },
+    correction_declined: {
+      heading: "Your correction request was declined",
+      label: "Correction declined",
+      tone: "neutral" as const,
+      ring: "gray" as const,
+      intro:
+        "The scientific committee has reviewed your correction request and decided not to apply it. Their response is below.",
+    },
+    withdrawal_declined: {
+      heading: "Your withdrawal request was declined",
+      label: "Withdrawal declined",
+      tone: "neutral" as const,
+      ring: "gray" as const,
+      intro:
+        "The scientific committee has reviewed your withdrawal request. Your abstract remains accepted. Their response is below.",
+    },
+  }[args.outcome];
+  const rows = [
+    { label: "Abstract", value: args.title },
+    { label: "Submission ID", value: args.submissionId, numeric: true },
+    ...(args.version
+      ? [{ label: "Current version", value: String(args.version), numeric: true }]
+      : []),
+  ];
+  return {
+    subject: `ASRC 2027: ${copy.heading}`,
+    html: brandedEmail({
+      preview: `${copy.heading}: ${args.title}`,
+      label: copy.label,
+      tone: copy.tone,
+      ring: copy.ring,
+      heading: copy.heading,
+      intro: copy.intro,
+      detailsHtml:
+        abstractDetails(rows, args.authors) +
+        (args.response ? noteBlock("Committee response", args.response) : ""),
+      action: { label: "View your abstract", url: args.url },
+    }),
+    text: `${copy.heading}\n\n${copy.intro}\n\n${detailsText(rows, args.authors)}${args.response ? `\n\nCommittee response:\n${args.response}` : ""}\n\nView your abstract: ${args.url}`,
+  };
+}
+
+/** Alert to the committee mailbox about author activity. */
+export function committeeAlertEmail(args: {
+  kind: "correction" | "withdrawal_request" | "withdrawn";
+  title: string;
+  submissionId: string;
+  correspondingAuthor: string;
+  message?: string;
+  url: string;
+}): EmailContent {
+  const copy = {
+    correction: {
+      heading: "New correction request",
+      intro: "An author has asked for a correction to a locked abstract.",
+    },
+    withdrawal_request: {
+      heading: "New withdrawal request",
+      intro:
+        "An author has asked to withdraw an accepted abstract. It stays accepted until the committee approves the request.",
+    },
+    withdrawn: {
+      heading: "Abstract withdrawn by author",
+      intro: "An author has withdrawn their abstract. It has left the review queue.",
+    },
+  }[args.kind];
+  const rows = [
+    { label: "Abstract", value: args.title },
+    { label: "Submission ID", value: args.submissionId, numeric: true },
+    { label: "Corresponding author", value: args.correspondingAuthor },
+  ];
+  return {
+    subject: `ASRC 2027 committee: ${copy.heading} (${args.submissionId})`,
+    html: brandedEmail({
+      preview: `${copy.heading}: ${args.title}`,
+      label: "Committee",
+      tone: "pending",
+      ring: "orange",
+      heading: copy.heading,
+      intro: copy.intro,
+      detailsHtml:
+        detailCard(rows) +
+        (args.message ? noteBlock("Message", args.message) : ""),
+      action: { label: "Open in admin", url: args.url },
+      footer: "Sent to the ASRC 2027 scientific committee.",
+    }),
+    text: `${copy.heading}\n\n${copy.intro}\n\n${rows.map((row) => `${row.label}: ${row.value}`).join("\n")}${args.message ? `\n\nMessage:\n${args.message}` : ""}\n\nOpen in admin: ${args.url}`,
   };
 }
 

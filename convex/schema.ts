@@ -1,7 +1,13 @@
 import { authTables } from "@convex-dev/auth/server";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { abstractFields, abstractFileFields } from "./lib/abstract";
+import {
+  abstractAuditFields,
+  abstractFields,
+  abstractFileFields,
+  abstractVersionFields,
+  changeRequestFields,
+} from "./lib/abstract";
 import { affiliationFields } from "./lib/affiliation";
 import { announcementFields, keyDateFields } from "./lib/content";
 import {
@@ -44,6 +50,20 @@ export default defineSchema({
       searchField: "searchText",
       filterFields: ["status", "category"],
     }),
+  /** Immutable snapshots taken on every submit, resubmit and applied correction. */
+  abstractVersions: defineTable(abstractVersionFields).index(
+    "by_abstractId_and_version",
+    ["abstractId", "version"],
+  ),
+  abstractChangeRequests: defineTable(changeRequestFields)
+    .index("by_abstractId", ["abstractId"])
+    .index("by_abstractId_and_type_and_status", ["abstractId", "type", "status"])
+    .index("by_status", ["status"])
+    .index("by_type_and_status", ["type", "status"]),
+  /** Admin-only record of every status change and change-request action. */
+  abstractAuditLog: defineTable(abstractAuditFields).index("by_abstractId", [
+    "abstractId",
+  ]),
   abstractFiles: defineTable(abstractFileFields)
     .index("by_ownerId", ["ownerId"])
     .index("by_abstractId", ["abstractId"])
