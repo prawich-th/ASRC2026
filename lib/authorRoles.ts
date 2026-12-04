@@ -5,24 +5,21 @@
 
 export type AuthorRole = "corresponding" | "presenting" | "facultyAdvisor";
 
-/** Fixed display order: ✉ † ‡. */
+/** Fixed display order: * † ‡. */
 export const AUTHOR_ROLE_ORDER: ReadonlyArray<AuthorRole> = [
   "corresponding",
   "presenting",
   "facultyAdvisor",
 ];
 
-/**
- * `symbol` is the plain glyph. U+2709 has an emoji form on some systems, so
- * the rendered `glyph` adds VARIATION SELECTOR-15 to ask for the text form.
- */
+/** `symbol` is the plain glyph; `glyph` is what the page renders. */
 export const AUTHOR_ROLE_MARKS: Record<
   AuthorRole,
   { symbol: string; glyph: string; label: string }
 > = {
   corresponding: {
-    symbol: "✉",
-    glyph: "✉︎",
+    symbol: "*",
+    glyph: "*",
     label: "Corresponding author",
   },
   presenting: { symbol: "†", glyph: "†", label: "Presenting author" },
@@ -131,7 +128,7 @@ export function presentingNames(authors: ReadonlyArray<RoleAuthor>): string[] {
 
 /**
  * Plain-text author line and legend for emails and exports, e.g.
- * "Prawich T.✉†, Somchai J.‡" and ["✉ Corresponding author", "‡ Faculty advisor"].
+ * "Prawich T.*†, Somchai J.‡" and ["* Corresponding author", "‡ Faculty advisor"].
  */
 export function formatAuthorsPlain(
   authors: ReadonlyArray<RoleAuthor>,

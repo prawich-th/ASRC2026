@@ -1,0 +1,26 @@
+// The dismiss button inside each toast; the toast itself is styled in toaster.tsx.
+
+.dismiss {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-muted);
+  font-size: 20px;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--paper-sunk);
+    color: var(--ink);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}

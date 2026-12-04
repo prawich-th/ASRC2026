@@ -743,11 +743,10 @@
   text-align: center;
 }
 
-/* Author role marks (✉ † ‡) and their legend, from author-role-marks.tsx. */
+/* Author role marks (* † ‡) and their legend, from author-role-marks.tsx. */
 .roleMark {
   font-family: var(--font-sans);
   font-style: normal;
-  font-variant-emoji: text;
 }
 
 .roleLegend {
@@ -839,6 +838,36 @@
 
   p {
     margin: 0 0 var(--space-3);
+  }
+
+  // Comment highlights: feedback to the author in orange, private in grey.
+  mark {
+    padding: 1px 0;
+    border-bottom: 2px solid var(--orange);
+    background: var(--orange-tint);
+    color: inherit;
+    cursor: pointer;
+
+    &[data-tone="private"] {
+      border-bottom-color: var(--gray);
+      background: var(--paper-sunk);
+    }
+
+    &[data-tone="pending"] {
+      border-bottom-color: var(--ink-muted);
+      background: var(--line);
+      cursor: default;
+    }
+
+    &[data-active="true"] {
+      border-bottom-color: var(--orange-deep);
+      background: color-mix(in srgb, var(--orange) 28%, var(--surface));
+    }
+
+    &[data-tone="private"][data-active="true"] {
+      border-bottom-color: var(--ink-muted);
+      background: var(--line);
+    }
   }
 }
 

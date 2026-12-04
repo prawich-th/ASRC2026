@@ -2,7 +2,6 @@
 
 import ChangeRequestHistory from "@/components/abstract-workflow/change-request-history";
 import TextDialog from "@/components/abstract-workflow/text-dialog";
-import { Toast, useToast } from "@/components/abstract-workflow/toast";
 import workflow from "@/components/abstract-workflow/workflow.module.scss";
 import Button from "@/components/form/button";
 import LoadingScreen from "@/components/layout/loading-screen";
@@ -22,6 +21,7 @@ import { useState } from "react";
 import styles from "./admin.module.scss";
 import CorrectionEditor from "./correction-editor";
 import VersionHistory from "./version-history";
+import { toast } from "react-hot-toast";
 
 type ReviewDetail = NonNullable<
   FunctionReturnType<typeof api.abstracts.getForReview>
@@ -55,7 +55,6 @@ export default function AbstractWorkflowPanel({ detail }: { detail: ReviewDetail
   const [correcting, setCorrecting] = useState<
     { requestId?: Id<"abstractChangeRequests">; message?: string } | null
   >(null);
-  const { toast, show, dismiss } = useToast();
 
   if (data === undefined) {
     return <LoadingScreen variant="inline" what="requests and versions" />;
@@ -151,7 +150,7 @@ export default function AbstractWorkflowPanel({ detail }: { detail: ReviewDetail
           onCancel={() => setCorrecting(null)}
           onApplied={(version) => {
             setCorrecting(null);
-            show(`Correction applied. The abstract is now version ${version}.`);
+            toast.success(`Correction applied. The abstract is now version ${version}.`);
           }}
         />
       ) : null}
@@ -210,7 +209,7 @@ export default function AbstractWorkflowPanel({ detail }: { detail: ReviewDetail
           onConfirm={async (note) => {
             await requestRevision({ abstractId, note, changeRequestId: dialog.requestId });
             setDialog(null);
-            show("Revision requested. The author has been emailed.");
+            toast.success("Revision requested. The author has been emailed.");
           }}
         />
       ) : null}
@@ -227,7 +226,7 @@ export default function AbstractWorkflowPanel({ detail }: { detail: ReviewDetail
           onConfirm={async (response) => {
             await declineRequest({ changeRequestId: dialog.requestId, response });
             setDialog(null);
-            show("Request declined.");
+            toast.success("Request declined.");
           }}
         />
       ) : null}
@@ -247,11 +246,10 @@ export default function AbstractWorkflowPanel({ detail }: { detail: ReviewDetail
               response: response || undefined,
             });
             setDialog(null);
-            show("Abstract withdrawn. The author has been emailed.");
+            toast.success("Abstract withdrawn. The author has been emailed.");
           }}
         />
       ) : null}
-      <Toast toast={toast} onDismiss={dismiss} />
     </>
   );
 }

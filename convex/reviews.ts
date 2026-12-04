@@ -19,6 +19,10 @@ import {
   changeStatus,
   emailCorrespondingAuthor,
 } from "./lib/abstractWorkflow";
+import {
+  releaseFeedbackComments,
+  unsentFeedbackComments,
+} from "./lib/abstractComment";
 import { requireRole } from "./lib/auth";
 import {
   abstractDecisionEmail,
@@ -125,11 +129,21 @@ export const decide = mutation({
     if (args.decision === "accepted" && !abstract.reviewFormat) {
       throw new Error("Choose oral or poster before accepting");
     }
-    if (args.decision !== "accepted" && !feedback) {
+    const hasComments =
+      (await unsentFeedbackComments(ctx, abstract._id)).length > 0;
+    if (args.decision !== "accepted" && !feedback && !hasComments) {
       throw new Error("Write feedback to the author first");
     }
     const now = Date.now();
     const actor = { kind: "committee" as const, userId: reviewer._id };
+    const commentCount = await releaseFeedbackComments(ctx, abstract._id, now);
+    // The email points to highlighted comments; they are not copied into it.
+    const commentLine =
+      commentCount === 0
+        ? undefined
+        : `The committee also left ${commentCount === 1 ? "a comment" : `${commentCount} comments`} on highlighted passages of your abstract. Open it to read ${commentCount === 1 ? "it" : "them"}.`;
+    const emailFeedback =
+      [feedback, commentLine].filter(Boolean).join("\n\n") || undefined;
 
     if (args.decision === "sent_back") {
       await changeStatus(
@@ -149,7 +163,7 @@ export const decide = mutation({
       await emailCorrespondingAuthor(
         ctx,
         owner,
-        revisionRequestedEmail({ ...base, note: feedback! }),
+        revisionRequestedEmail({ ...base, note: emailFeedback! }),
       );
       return null;
     }
@@ -167,7 +181,7 @@ export const decide = mutation({
       abstractDecisionEmail({
         ...base,
         decision: args.decision,
-        feedback,
+        feedback: emailFeedback,
         category: args.decision === "accepted" ? abstract.reviewFormat : undefined,
       }),
     );

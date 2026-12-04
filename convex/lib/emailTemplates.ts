@@ -11,7 +11,7 @@ type EmailContent = {
 
 type AbstractDecision = "accepted" | "rejected";
 
-/** The author line with role glyphs (✉ † ‡) and its legend, from lib/authorRoles. */
+/** The author line with role glyphs (* † ‡) and its legend, from lib/authorRoles. */
 export type EmailAuthors = { line: string; legend: string[] };
 type AbstractCategory = "oral" | "poster";
 
@@ -301,11 +301,6 @@ function noteBlock(label: string, note: string): string {
   </div>`;
 }
 
-// U+2709 has an emoji form in some mail apps; VS15 asks for the text glyph.
-function textGlyphs(value: string): string {
-  return value.replaceAll("✉", "✉\uFE0E");
-}
-
 function authorRows(authors?: EmailAuthors) {
   return authors?.line ? [{ label: "Authors", value: authors.line }] : [];
 }
@@ -313,7 +308,7 @@ function authorRows(authors?: EmailAuthors) {
 function authorLegendHtml(authors?: EmailAuthors): string {
   if (!authors?.line || authors.legend.length === 0) return "";
   return `<p style="margin:8px 0 0;color:${t.inkMuted};font-size:14px;line-height:1.5;">${authors.legend
-    .map((line) => escapeHtml(textGlyphs(line)))
+    .map((line) => escapeHtml(line))
     .join("<br>")}</p>`;
 }
 
@@ -327,10 +322,7 @@ function abstractDetails(
   rows: Array<{ label: string; value: string; numeric?: boolean }>,
   authors?: EmailAuthors,
 ): string {
-  const withAuthors = [...rows, ...authorRows(authors)].map((row) =>
-    row.label === "Authors" ? { ...row, value: textGlyphs(row.value) } : row,
-  );
-  return detailCard(withAuthors) + authorLegendHtml(authors);
+  return detailCard([...rows, ...authorRows(authors)]) + authorLegendHtml(authors);
 }
 
 function detailsText(

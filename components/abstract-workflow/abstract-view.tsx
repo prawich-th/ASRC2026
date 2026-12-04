@@ -1,10 +1,9 @@
 "use client";
 
-import AbstractPreview from "@/components/abstract-editor/abstract-preview";
 import styles from "./abstract-view.module.scss";
+import CommentedAbstractForAuthor from "./committee-comments";
 import ChangeRequestHistory, { HistoryRequest } from "./change-request-history";
 import TextDialog from "./text-dialog";
-import { Toast, useToast } from "./toast";
 import Button from "@/components/form/button";
 import { api } from "@/convex/_generated/api";
 import { getAbstractStatusTone, getCategoryLabel } from "@/lib/abstractDisplay";
@@ -24,6 +23,7 @@ import { submitterDisplayName } from "@/lib/authorRoles";
 import { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { useState } from "react";
+import { toast } from "react-hot-toast";
 
 export type AbstractViewDetail = NonNullable<
   FunctionReturnType<typeof api.abstracts.getMineById>
@@ -122,7 +122,6 @@ export default function AbstractView({
   onRequestWithdrawal: (message: string | undefined) => Promise<unknown>;
 }) {
   const [dialog, setDialog] = useState<Dialog>(null);
-  const { toast, show, dismiss } = useToast();
 
   const abstract = detail.abstract;
   const status = normalizeStatus(abstract.status);
@@ -167,7 +166,8 @@ export default function AbstractView({
           <i className="bx bx-chevron-left" aria-hidden="true" />
           My abstracts
         </Link>
-        <AbstractPreview
+        <CommentedAbstractForAuthor
+          abstractId={abstract._id}
           submitter={me ?? undefined}
           abstract={abstract}
           affiliations={detail.affiliations}
@@ -389,7 +389,7 @@ export default function AbstractView({
           onConfirm={async (reason) => {
             await onWithdraw(reason || undefined);
             setDialog(null);
-            show("Your abstract has been withdrawn.");
+            toast.success("Your abstract has been withdrawn.");
           }}
         />
       ) : null}
@@ -406,7 +406,7 @@ export default function AbstractView({
           onConfirm={async (message) => {
             await onRequestCorrection(message);
             setDialog(null);
-            show("Correction request sent. We've emailed you a receipt.");
+            toast.success("Correction request sent. We've emailed you a receipt.");
           }}
         />
       ) : null}
@@ -422,11 +422,10 @@ export default function AbstractView({
           onConfirm={async (message) => {
             await onRequestWithdrawal(message || undefined);
             setDialog(null);
-            show("Withdrawal request sent to the committee.");
+            toast.success("Withdrawal request sent to the committee.");
           }}
         />
       ) : null}
-      <Toast toast={toast} onDismiss={dismiss} />
     </div>
   );
 }

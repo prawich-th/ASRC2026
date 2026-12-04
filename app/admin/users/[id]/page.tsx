@@ -17,6 +17,7 @@ import { useMutation, useQuery } from "convex/react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
+import { toast } from "react-hot-toast";
 
 function formatDate(value?: number) {
   return value
@@ -35,7 +36,6 @@ export default function EditUserPage() {
   const [wantsNotifications, setWantsNotifications] = useState<boolean>();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
 
   if (user === undefined) {
     return <LoadingScreen variant="inline" what="user" />;
@@ -53,7 +53,6 @@ export default function EditUserPage() {
 
   async function save(values: ProfileFormValues) {
     setError("");
-    setNotice("");
     const result = toProfileInput(values);
     if ("error" in result) {
       setError(result.error);
@@ -66,7 +65,7 @@ export default function EditUserPage() {
         profile: result.input,
         wantsNotifications: notifications,
       });
-      setNotice("Profile saved.");
+      toast.success("Profile saved.");
     } catch (caught) {
       setError(errorMessage(caught, "Could not save the profile."));
     } finally {
@@ -129,7 +128,6 @@ export default function EditUserPage() {
             Receives conference updates by email
           </label>
           {error ? <p className={styles.error}>{error}</p> : null}
-          {notice ? <p className={styles.success}>{notice}</p> : null}
         </ProfileForm>
       </section>
       {user.role ? (

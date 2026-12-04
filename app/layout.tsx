@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Header from "@/components/layout/header";
+import AppToaster from "@/components/layout/toaster";
 import "./globals.scss";
 import { ConvexClientProvider } from "./ConvexProvider";
 import { Inter } from "next/font/google";
@@ -53,6 +54,7 @@ export default function RootLayout({
         <ConvexClientProvider>
           <Header />
           {children}
+          <AppToaster />
         </ConvexClientProvider>
       </body>
     </html>
