@@ -70,10 +70,10 @@ describe("author roles", () => {
     { name: "Dr Advisor", presenting: false, facultyAdvisor: true },
   ];
 
-  test("plain-text lines use ✉ † ‡ in fixed order with a legend of present roles", () => {
+  test("plain-text lines use * † ‡ in fixed order with a legend of present roles", () => {
     expect(formatAuthorsPlain(authors)).toEqual({
-      line: "Prawich T.✉†, Somchai J., Dr Advisor‡",
-      legend: ["✉ Corresponding author", "† Presenting author", "‡ Faculty advisor"],
+      line: "Prawich T.*†, Somchai J., Dr Advisor‡",
+      legend: ["* Corresponding author", "† Presenting author", "‡ Faculty advisor"],
     });
     expect(
       formatAuthorsPlain([{ name: "Solo", presenting: false }]).legend,
@@ -89,7 +89,7 @@ describe("author roles", () => {
         ],
         { firstName: "Prawich", lastName: "T." },
       ).line,
-    ).toBe("A, prawich  t.✉†");
+    ).toBe("A, prawich  t.*†");
   });
 
   test("presenting rules", () => {

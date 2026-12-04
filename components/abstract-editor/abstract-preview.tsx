@@ -16,10 +16,10 @@ import {
   plainTextToRichText,
   RichTextOp,
 } from "@/lib/richText";
-import { Fragment } from "react";
+import { Fragment, Ref } from "react";
 import styles from "./abstract-editor.module.scss";
 import { AuthorRoleLegend, AuthorRoleMarks } from "./author-role-marks";
-import RichTextView from "./rich-text-view";
+import RichTextView, { TextHighlight } from "./rich-text-view";
 
 export type PreviewAbstract = {
   title: string;
@@ -52,14 +52,24 @@ export default function AbstractPreview({
   showWordCount = false,
   submitter,
   fill = false,
+  highlights,
+  activeHighlight,
+  onHighlightClick,
+  bodyRef,
 }: {
   abstract: PreviewAbstract;
   affiliations: ReadonlyArray<Doc<"affiliations">>;
   showWordCount?: boolean;
-  /** The uploader, who is always the corresponding author (✉). */
+  /** The uploader, who is always the corresponding author (*). */
   submitter?: SubmitterIdentity;
   /** Fill the column instead of the centred 820px sheet. */
   fill?: boolean;
+  /** Comment highlights on the body (see lib/abstractComments.ts). */
+  highlights?: ReadonlyArray<TextHighlight>;
+  activeHighlight?: string | null;
+  onHighlightClick?: (ids: string[]) => void;
+  /** The body element, for mapping a text selection to offsets. */
+  bodyRef?: Ref<HTMLDivElement>;
 }) {
   const hasStructuredAuthors = (abstract.authorList?.length ?? 0) > 0;
   const credits = buildAuthorCredits(
@@ -150,7 +160,14 @@ export default function AbstractPreview({
       <AuthorRoleLegend roles={rolesPresent(legendRoles)} />
 
       {ops.length > 0 ? (
-        <RichTextView className={styles.previewBody} ops={ops} />
+        <RichTextView
+          className={styles.previewBody}
+          ops={ops}
+          highlights={highlights}
+          activeHighlight={activeHighlight}
+          onHighlightClick={onHighlightClick}
+          ref={bodyRef}
+        />
       ) : (
         <p className={styles.missing}>No abstract text yet.</p>
       )}

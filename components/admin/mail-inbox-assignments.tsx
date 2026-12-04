@@ -8,6 +8,7 @@ import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
+import { toast } from "react-hot-toast";
 
 /**
  * Super admins set a staff member's committee position (used in mail
@@ -26,7 +27,6 @@ export default function MailInboxAssignments({
   const [working, setWorking] = useState<Id<"mailInboxes"> | null>(null);
   const [position, setPosition] = useState(staffPosition ?? "");
   const [savingPosition, setSavingPosition] = useState(false);
-  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const positionChanged = position.trim() !== (staffPosition ?? "");
 
@@ -34,10 +34,9 @@ export default function MailInboxAssignments({
     event.preventDefault();
     setSavingPosition(true);
     setError("");
-    setNotice("");
     try {
       await savePosition({ userId, staffPosition: position });
-      setNotice("Position saved.");
+      toast.success("Position saved.");
     } catch (caught) {
       setError(errorMessage(caught, "Could not save the position."));
     } finally {
@@ -76,7 +75,6 @@ export default function MailInboxAssignments({
             placeholder="e.g. Website Lead"
             onChange={(event) => {
               setPosition(event.target.value);
-              setNotice("");
             }}
           />
         </label>
@@ -111,7 +109,6 @@ export default function MailInboxAssignments({
         </ul>
       )}
       {error ? <p className={styles.error}>{error}</p> : null}
-      {notice ? <p className={styles.success}>{notice}</p> : null}
     </section>
   );
 }

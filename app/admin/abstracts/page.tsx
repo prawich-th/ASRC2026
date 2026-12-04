@@ -1,10 +1,9 @@
 "use client";
 
-import AbstractPreview from "@/components/abstract-editor/abstract-preview";
-import { Toast, useToast } from "@/components/abstract-workflow/toast";
 import FilePreviewDrawer, { PreviewFile } from "@/components/admin/file-preview-drawer";
 import { useDebouncedSearch } from "@/components/admin/use-url-filters";
 import LoadingScreen from "@/components/layout/loading-screen";
+import CommentedAbstract from "@/components/review/commented-abstract";
 import DecisionPanel from "@/components/review/decision-panel";
 import ReviewHeader from "@/components/review/review-header";
 import ReviewQueue, { EMPTY_TAB_MESSAGES } from "@/components/review/review-queue";
@@ -16,6 +15,7 @@ import { REVIEW_TABS, ReviewDecision, ReviewTab } from "@/lib/review";
 import { useQuery } from "convex/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { toast } from "react-hot-toast";
 
 const DECISION_TOASTS: Record<ReviewDecision, string> = {
   accepted: "Accepted. The author has been emailed.",
@@ -46,7 +46,6 @@ function ReviewWorkspace() {
   const [search, setSearch] = useDebouncedSearch(committedSearch, setCommittedSearch);
   const [researchCategory, setResearchCategory] = useState<AbstractResearchCategory | "">("");
   const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
-  const { toast, show, dismiss } = useToast();
 
   const me = useQuery(api.users.me);
   const counts = useQuery(api.reviews.queueCounts, {});
@@ -80,7 +79,7 @@ function ReviewWorkspace() {
   }
 
   function handleDecided(decision: ReviewDecision) {
-    show(DECISION_TOASTS[decision]);
+    toast.success(DECISION_TOASTS[decision]);
     // The decided abstract leaves this tab; move on to its neighbour.
     if (!items) return;
     const neighbour = items[index + 1] ?? items[index - 1];
@@ -130,12 +129,7 @@ function ReviewWorkspace() {
               canViewUsers={canViewUsers}
               onPreviewFile={setPreviewFile}
             />
-            <AbstractPreview
-              submitter={detail.owner}
-              abstract={detail.abstract}
-              affiliations={detail.affiliations}
-              showWordCount
-            />
+            <CommentedAbstract key={detail.abstract._id} detail={detail} />
           </div>
           <DecisionPanel
             key={detail.abstract._id}
@@ -145,7 +139,6 @@ function ReviewWorkspace() {
         </>
       )}
       <FilePreviewDrawer file={previewFile} onClose={() => setPreviewFile(null)} />
-      <Toast toast={toast} onDismiss={dismiss} />
     </div>
   );
 }

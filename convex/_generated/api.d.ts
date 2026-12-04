@@ -9,6 +9,7 @@
  */
 
 import type * as ResendOTP from "../ResendOTP.js";
+import type * as abstractComments from "../abstractComments.js";
 import type * as abstractWorkflow from "../abstractWorkflow.js";
 import type * as abstracts from "../abstracts.js";
 import type * as adminUsers from "../adminUsers.js";
@@ -18,6 +19,7 @@ import type * as auth from "../auth.js";
 import type * as http from "../http.js";
 import type * as keyDates from "../keyDates.js";
 import type * as lib_abstract from "../lib/abstract.js";
+import type * as lib_abstractComment from "../lib/abstractComment.js";
 import type * as lib_abstractContent from "../lib/abstractContent.js";
 import type * as lib_abstractWorkflow from "../lib/abstractWorkflow.js";
 import type * as lib_affiliation from "../lib/affiliation.js";
@@ -46,6 +48,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   ResendOTP: typeof ResendOTP;
+  abstractComments: typeof abstractComments;
   abstractWorkflow: typeof abstractWorkflow;
   abstracts: typeof abstracts;
   adminUsers: typeof adminUsers;
@@ -55,6 +58,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   keyDates: typeof keyDates;
   "lib/abstract": typeof lib_abstract;
+  "lib/abstractComment": typeof lib_abstractComment;
   "lib/abstractContent": typeof lib_abstractContent;
   "lib/abstractWorkflow": typeof lib_abstractWorkflow;
   "lib/affiliation": typeof lib_affiliation;

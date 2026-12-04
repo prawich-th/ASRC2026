@@ -1,11 +1,10 @@
 "use client";
 
-import AbstractPreview from "@/components/abstract-editor/abstract-preview";
-import { Toast, useToast } from "@/components/abstract-workflow/toast";
 import AbstractWorkflowPanel from "@/components/admin/abstract-workflow-panel";
 import adminStyles from "@/components/admin/admin.module.scss";
 import FilePreviewDrawer, { PreviewFile } from "@/components/admin/file-preview-drawer";
 import LoadingScreen from "@/components/layout/loading-screen";
+import CommentedAbstract from "@/components/review/commented-abstract";
 import DecisionPanel from "@/components/review/decision-panel";
 import ReviewHeader from "@/components/review/review-header";
 import styles from "@/components/review/review.module.scss";
@@ -15,6 +14,7 @@ import { useQuery } from "convex/react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
+import { toast } from "react-hot-toast";
 
 /** One abstract: the review view plus requests, corrections, versions and audit log. */
 export default function AdminAbstractPage() {
@@ -23,7 +23,6 @@ export default function AdminAbstractPage() {
   const detail = useQuery(api.abstracts.getForReview, { abstractId });
   const me = useQuery(api.users.me);
   const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
-  const { toast, show, dismiss } = useToast();
 
   return (
     <div className={adminStyles.stack}>
@@ -44,23 +43,17 @@ export default function AdminAbstractPage() {
               canViewUsers={me?.role === "super_admin"}
               onPreviewFile={setPreviewFile}
             />
-            <AbstractPreview
-              submitter={detail.owner}
-              abstract={detail.abstract}
-              affiliations={detail.affiliations}
-              showWordCount
-            />
+            <CommentedAbstract key={detail.abstract._id} detail={detail} />
             <AbstractWorkflowPanel detail={detail} />
           </div>
           <DecisionPanel
             key={detail.abstract._id}
             detail={detail}
-            onDecided={() => show("Decision sent. The author has been emailed.")}
+            onDecided={() => toast.success("Decision sent. The author has been emailed.")}
           />
         </div>
       )}
       <FilePreviewDrawer file={previewFile} onClose={() => setPreviewFile(null)} />
-      <Toast toast={toast} onDismiss={dismiss} />
     </div>
   );
 }

@@ -17,7 +17,7 @@ import {
   ReviewScores,
   scoreTotal,
 } from "@/lib/review";
-import { useMutation } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReviewDetail } from "./review-header";
 import styles from "./review.module.scss";
@@ -144,7 +144,18 @@ export default function DecisionPanel({
     keywords: abstract.keywords,
     affiliationDeclared: abstract.affiliationDeclared,
   });
-  const hasFeedback = feedback.trim().length > 0;
+  const comments = useQuery(api.abstractComments.listForReview, {
+    abstractId: abstract._id,
+  });
+  const feedbackComments = (comments ?? []).filter(
+    (comment) => comment.visibility === "feedback" && comment.sentAt === undefined,
+  ).length;
+  // Feedback comments on highlighted text count as feedback to the author.
+  const hasFeedback = feedback.trim().length > 0 || feedbackComments > 0;
+  const commentsNote =
+    feedbackComments === 0
+      ? ""
+      : ` ${feedbackComments === 1 ? "Your feedback comment goes" : `Your ${feedbackComments} feedback comments go`} with it.`;
   const authorName = submitterDisplayName(detail.owner) || "the corresponding author";
   const formatWords = format === "oral" ? "an oral presentation" : "a poster presentation";
 
@@ -154,19 +165,19 @@ export default function DecisionPanel({
   > = {
     accepted: {
       title: `Accept as ${formatWords}?`,
-      body: `The decision and any feedback will be emailed to the corresponding author, ${authorName}, and shown on My abstracts.`,
+      body: `The decision and any feedback will be emailed to the corresponding author, ${authorName}, and shown on My abstracts.${commentsNote}`,
       label: "Accept",
       tone: "green",
     },
     sent_back: {
       title: "Send back for edits?",
-      body: `The abstract unlocks for the author to revise and resubmit. Your feedback is sent to ${authorName}.`,
+      body: `The abstract unlocks for the author to revise and resubmit. Your feedback is sent to ${authorName}.${commentsNote}`,
       label: "Send back",
       tone: "green",
     },
     rejected: {
       title: "Reject this abstract?",
-      body: `The rejection and your feedback will be emailed to ${authorName}.`,
+      body: `The rejection and your feedback will be emailed to ${authorName}.${commentsNote}`,
       label: "Reject abstract",
       tone: "destructive",
     },
@@ -299,7 +310,7 @@ export default function DecisionPanel({
             disabled={!editable}
             placeholder={
               commentTab === "feedback"
-                ? "Sent to the author with the decision. Required to send back or reject."
+                ? "Sent to the author with the decision. To send back or reject, write feedback here or as a feedback comment on the text."
                 : "Only the academic committee sees these."
             }
             value={commentTab === "feedback" ? feedback : privateNotes}
@@ -359,7 +370,7 @@ export default function DecisionPanel({
                 type="button"
                 className="secondary"
                 disabled={!hasFeedback}
-                title={hasFeedback ? undefined : "Write feedback to the author first"}
+                title={hasFeedback ? undefined : "Write feedback to the author, or a feedback comment, first"}
                 onClick={() => setConfirming("sent_back")}
               >
                 Send back for edits
@@ -368,7 +379,7 @@ export default function DecisionPanel({
                 type="button"
                 className={`secondary ${styles.rejectText}`}
                 disabled={!hasFeedback}
-                title={hasFeedback ? undefined : "Write feedback to the author first"}
+                title={hasFeedback ? undefined : "Write feedback to the author, or a feedback comment, first"}
                 onClick={() => setConfirming("rejected")}
               >
                 Reject

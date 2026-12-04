@@ -8,6 +8,7 @@ import {
   abstractVersionFields,
   changeRequestFields,
 } from "./lib/abstract";
+import { abstractCommentFields } from "./lib/abstractComment";
 import { affiliationFields } from "./lib/affiliation";
 import { announcementFields, keyDateFields } from "./lib/content";
 import {
@@ -62,6 +63,10 @@ export default defineSchema({
     .index("by_type_and_status", ["type", "status"]),
   /** Admin-only record of every status change and change-request action. */
   abstractAuditLog: defineTable(abstractAuditFields).index("by_abstractId", [
+    "abstractId",
+  ]),
+  /** Highlight comments from the committee; see convex/abstractComments.ts. */
+  abstractComments: defineTable(abstractCommentFields).index("by_abstractId", [
     "abstractId",
   ]),
   abstractFiles: defineTable(abstractFileFields)

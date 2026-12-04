@@ -14,6 +14,7 @@ import { errorMessage } from "@/components/mail/format";
 import { useAction, usePaginatedQuery, useQuery } from "convex/react";
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useState } from "react";
+import { toast } from "react-hot-toast";
 
 const FILTER_KEYS = ["inbox", "folder"] as const;
 
@@ -42,7 +43,6 @@ function Mailbox() {
   const inboxes = useQuery(api.mail.listMyInboxes);
   const [filters, setFilters] = useUrlFilters(FILTER_KEYS);
   const [composing, setComposing] = useState(false);
-  const [notice, setNotice] = useState("");
   const refreshInbox = useAction(api.mailActions.refreshInbox);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState("");
@@ -117,7 +117,6 @@ function Mailbox() {
             type="button"
             onClick={() => {
               setComposing(true);
-              setNotice("");
             }}
           >
             <i className="bx bx-edit" aria-hidden="true" />
@@ -155,7 +154,7 @@ function Mailbox() {
           onCancel={() => setComposing(false)}
           onSent={(sendAt) => {
             setComposing(false);
-            setNotice(
+            toast.success(
               sendAt
                 ? `Scheduled to send from ${inbox.address} on ${formatFullDate(sendAt)}.`
                 : `Sent from ${inbox.address}.`,
@@ -163,7 +162,6 @@ function Mailbox() {
           }}
         />
       ) : null}
-      {notice ? <p className={adminStyles.success}>{notice}</p> : null}
 
       <div className={styles.folderTabs} role="tablist" aria-label="Folders">
         {FOLDERS.map((item) => (

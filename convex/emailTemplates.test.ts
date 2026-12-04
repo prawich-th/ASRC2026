@@ -117,8 +117,8 @@ describe("conference email templates", () => {
 
   test("abstract workflow emails carry the author role glyphs and legend", () => {
     const authors = {
-      line: "Prawich T.✉†, Dr Advisor‡",
-      legend: ["✉ Corresponding author", "† Presenting author", "‡ Faculty advisor"],
+      line: "Prawich T.*†, Dr Advisor‡",
+      legend: ["* Corresponding author", "† Presenting author", "‡ Faculty advisor"],
     };
     const base = {
       title: "A Study",
@@ -132,9 +132,9 @@ describe("conference email templates", () => {
       withdrawnAt: Date.UTC(2026, 11, 2),
       reason: "Duplicate",
     });
-    expect(withdrawn.text).toContain("Authors: Prawich T.✉†, Dr Advisor‡");
+    expect(withdrawn.text).toContain("Authors: Prawich T.*†, Dr Advisor‡");
     expect(withdrawn.text).toContain("‡ Faculty advisor");
-    expect(withdrawn.html).toContain("Prawich T.✉\uFE0E†");
+    expect(withdrawn.html).toContain("Prawich T.*†");
     expect(withdrawn.html).toContain("Your reason");
 
     const revision = revisionRequestedEmail({ ...base, note: "Fix <title>" });

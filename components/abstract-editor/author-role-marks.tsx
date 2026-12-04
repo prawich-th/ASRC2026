@@ -9,7 +9,7 @@ import {
 import styles from "./abstract-editor.module.scss";
 
 /**
- * The superscript role symbols after an author's name (✉ † ‡), from the one
+ * The superscript role symbols after an author's name (* † ‡), from the one
  * shared map in lib/authorRoles. Each glyph carries its role name for screen
  * readers and on hover. Render inside a <sup>.
  */
@@ -31,7 +31,7 @@ export function AuthorRoleMarks({ roles }: { roles: ReadonlyArray<AuthorRole> })
   );
 }
 
-/** One legend line per role used in this author list, in ✉ † ‡ order. */
+/** One legend line per role used in this author list, in * † ‡ order. */
 export function AuthorRoleLegend({ roles }: { roles: ReadonlyArray<AuthorRole> }) {
   if (roles.length === 0) return null;
   return (

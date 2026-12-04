@@ -24,6 +24,7 @@ import { useMutation, useQuery } from "convex/react";
 import { FunctionReturnType } from "convex/server";
 import { ChangeEvent, useMemo, useState } from "react";
 import local from "./affiliations.module.scss";
+import { toast } from "react-hot-toast";
 
 type AdminRow = FunctionReturnType<typeof api.affiliations.listAdmin>[number];
 
@@ -468,7 +469,6 @@ export default function AdminAffiliationsPage() {
   const [draft, setDraft] = useState<AffiliationDraft>(EMPTY_AFFILIATION);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
 
   const filtered = useMemo(() => {
     const terms = search.toLocaleLowerCase().split(/\s+/).filter(Boolean);
@@ -481,12 +481,11 @@ export default function AdminAffiliationsPage() {
   async function handleCreate() {
     setBusy(true);
     setError("");
-    setNotice("");
     try {
       await create(fromAffiliationDraft(draft));
       setDraft(EMPTY_AFFILIATION);
       setAdding(false);
-      setNotice("Affiliation added.");
+      toast.success("Affiliation added.");
     } catch (caught) {
       setError(errorMessage(caught, "Could not add affiliation."));
     } finally {
@@ -554,7 +553,6 @@ export default function AdminAffiliationsPage() {
           </div>
         ) : null}
         {error ? <p className={styles.error}>{error}</p> : null}
-        {notice ? <p className={styles.success}>{notice}</p> : null}
       </section>
 
       <section className={`${styles.card} ${styles.stack}`}>
